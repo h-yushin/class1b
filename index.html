@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="ja">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#2563eb">
+  <title>クラスチャット</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script src="./config.js"></script>
+</head>
+<body>
+  <div id="app">
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">#</div>
+        <div>
+          <h1 id="roomTitle">クラスチャット</h1>
+          <p id="connectionStatus">準備中…</p>
+        </div>
+      </div>
+      <div class="top-actions">
+        <button id="copyInviteButton" class="ghost-button" type="button" hidden>招待リンクをコピー</button>
+        <button id="membersButton" class="ghost-button mobile-only" type="button" hidden>メンバー</button>
+        <button id="settingsButton" class="ghost-button" type="button" hidden>設定</button>
+        <button id="logoutButton" class="ghost-button" type="button" hidden>ログアウト</button>
+      </div>
+    </header>
+
+    <div id="demoBanner" class="banner" hidden>
+      お試しモードです。Supabaseの接続情報が未設定のため、投稿はこの端末の中だけに保存されます。
+    </div>
+    <div id="errorBanner" class="banner error" role="alert" hidden></div>
+
+    <main id="setupView" class="setup-wrap">
+      <section class="setup-card">
+        <p class="eyebrow">リンク限定・ブラウザチャット</p>
+        <h2 id="setupHeading">新しいクラスチャットを作る</h2>
+        <p id="setupDescription" class="muted">
+          部屋を作ると、招待リンクが発行されます。リンクを知っている人だけが参加できます。
+        </p>
+
+        <section id="authSection" class="auth-section" aria-label="ログイン">
+          <div class="auth-tabs" role="tablist" aria-label="ログインと新規登録">
+            <button id="loginTabButton" class="auth-tab active" type="button">ログイン</button>
+            <button id="signupTabButton" class="auth-tab" type="button">はじめて使う</button>
+          </div>
+
+          <form id="authForm">
+            <label>
+              生徒ID（7桁）
+              <input id="studentIdInput" name="studentId" inputmode="numeric" autocomplete="username"
+                     pattern="[0-9]{7}" maxlength="7" placeholder="例：1234567" required>
+              <small>学校メールは「生徒ID@jhs.edu.iwate-u.ac.jp」として扱います。</small>
+            </label>
+            <label>
+              パスワード
+              <input id="passwordInput" name="password" type="password" autocomplete="current-password"
+                     minlength="8" placeholder="8文字以上" required>
+              <small>学校アカウントのパスワードとは別の、このチャット専用パスワードを決めてください。</small>
+            </label>
+            <label id="passwordConfirmField" hidden>
+              パスワード（確認）
+              <input id="passwordConfirmInput" name="passwordConfirm" type="password"
+                     autocomplete="new-password" minlength="8" placeholder="もう一度入力">
+            </label>
+            <button id="authSubmitButton" class="primary-button" type="submit">ログインする</button>
+          </form>
+
+          <div id="loggedInBox" class="logged-in-box" hidden>
+            <div>
+              <strong id="loggedInStudentId"></strong>
+              <span>でログイン中</span>
+            </div>
+            <button id="setupLogoutButton" class="secondary-button" type="button">ログアウト</button>
+          </div>
+        </section>
+
+        <hr class="setup-divider">
+        <form id="setupForm">
+          <label id="roomNameField">
+            部屋の名前
+            <input id="roomNameInput" name="roomName" maxlength="40" placeholder="例：1年B組" autocomplete="off">
+          </label>
+          <label>
+            表示名
+            <input id="displayNameInput" name="displayName" maxlength="30" placeholder="例：悠真" autocomplete="name" required>
+          </label>
+          <label>
+            メンション用ID
+            <span class="input-prefix">
+              <span>@</span>
+              <input id="handleInput" name="handle" maxlength="20" pattern="[A-Za-z0-9_]{2,20}"
+                     placeholder="yuma" autocomplete="username" required>
+            </span>
+            <small>半角英数字と _ で2〜20文字。例：@yuma</small>
+          </label>
+          <button id="setupSubmitButton" class="primary-button" type="submit">部屋を作る</button>
+        </form>
+        <p class="fine-print">
+          招待リンクをSNSなどに公開しないでください。リンクが漏れた場合は、管理者が新しいリンクに変更できます。
+        </p>
+      </section>
+    </main>
+
+    <main id="pendingView" class="setup-wrap" hidden>
+      <section class="setup-card">
+        <p class="eyebrow">参加承認待ち</p>
+        <h2>管理者の承認を待っています</h2>
+        <p class="muted">なりすまし防止のため、はじめて参加する人は管理者の承認後にチャットを見られます。承認されたら、下のボタンで確認してください。</p>
+        <button id="checkApprovalButton" class="primary-button" type="button">承認されたか確認する</button>
+        <button id="pendingLogoutButton" class="secondary-button pending-logout" type="button">ログアウト</button>
+      </section>
+    </main>
+
+    <main id="chatView" class="chat-layout" hidden>
+      <aside id="membersPanel" class="members-panel" aria-label="メンバー一覧">
+        <div class="panel-heading">
+          <h2>メンバー</h2>
+          <span id="memberCount"></span>
+        </div>
+        <section id="pendingMembersSection" hidden>
+          <div class="panel-heading pending-heading">
+            <h2>承認待ち</h2>
+            <span id="pendingMemberCount"></span>
+          </div>
+          <ul id="pendingMembersList" class="members-list"></ul>
+        </section>
+        <ul id="membersList" class="members-list"></ul>
+        <p class="panel-note">名前を押すと、入力欄にメンションが入ります。</p>
+      </aside>
+
+      <section class="chat-panel" aria-label="チャット">
+        <div id="messages" class="messages" aria-live="polite"></div>
+
+        <form id="composer" class="composer">
+          <div class="composer-box">
+            <div id="mentionMenu" class="mention-menu" role="listbox" hidden></div>
+            <label class="sr-only" for="messageInput">メッセージ</label>
+            <textarea id="messageInput" rows="1" maxlength="1000"
+                      placeholder="メッセージを入力（@でメンション）"></textarea>
+          </div>
+          <button id="sendButton" class="primary-button send-button" type="submit">送信</button>
+        </form>
+        <p class="composer-help">Enterで送信、Shift + Enterで改行</p>
+      </section>
+    </main>
+  </div>
+
+  <dialog id="settingsDialog">
+    <form method="dialog" class="dialog-card">
+      <div class="dialog-heading">
+        <h2>設定</h2>
+        <button class="icon-button" value="cancel" aria-label="閉じる">×</button>
+      </div>
+
+      <label>
+        表示名
+        <input id="settingsDisplayName" maxlength="30">
+      </label>
+      <label>
+        メンション用ID
+        <span class="input-prefix"><span>@</span><input id="settingsHandle" maxlength="20" pattern="[A-Za-z0-9_]{2,20}"></span>
+      </label>
+      <button id="saveProfileButton" class="primary-button" type="button">名前を保存</button>
+
+      <hr>
+      <p class="muted" id="settingsAccountText"></p>
+      <button id="settingsLogoutButton" class="secondary-button" type="button">ログアウト</button>
+
+      <hr>
+      <button id="notificationButton" class="secondary-button" type="button">メンション通知を許可する</button>
+
+      <section id="adminSection" hidden>
+        <hr>
+        <h3>管理者</h3>
+        <p class="muted">招待リンクが漏れたら、新しいリンクに変更してください。古いリンクでは参加できなくなります。</p>
+        <button id="rotateInviteButton" class="secondary-button" type="button">招待リンクを変更する</button>
+        <label>
+          管理者トークン（この端末に保存済みの場合）
+          <input id="adminTokenOutput" readonly>
+        </label>
+        <p class="fine-print">管理者トークンは、別の端末で管理者に戻るときに使います。クラスの人には教えないでください。</p>
+      </section>
+
+      <section id="claimAdminSection">
+        <hr>
+        <h3>管理者に戻る</h3>
+        <label>
+          管理者トークン
+          <input id="claimAdminInput" autocomplete="off" placeholder="部屋を作ったときのトークン">
+        </label>
+        <button id="claimAdminButton" class="secondary-button" type="button">管理者になる</button>
+      </section>
+    </form>
+  </dialog>
+
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="./app.js"></script>
+</body>
+</html>
