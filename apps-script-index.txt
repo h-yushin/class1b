@@ -1,0 +1,593 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<base target="_top">
+<meta charset="utf-8">
+<style>
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-family: -apple-system, BlinkMacSystemFont, "Hiragino Sans", "Noto Sans JP", sans-serif; background: #eef2f7; color: #17233b; }
+  button, input, textarea { font: inherit; }
+  .topbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 16px; background: #fff; border-bottom: 1px solid #dbe3ee; }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .brand-mark { width: 38px; height: 38px; border-radius: 10px; background: #2563eb; color: #fff; display: grid; place-items: center; font-size: 22px; font-weight: 700; flex: none; }
+  h1 { font-size: 18px; margin: 0; }
+  .status { margin: 2px 0 0; font-size: 12px; color: #64748b; }
+  .actions { display: flex; gap: 8px; flex-wrap: wrap; justify-content: flex-end; }
+  .ghost, .secondary { border: 1px solid #cbd5e1; background: #fff; color: #1e3a5f; border-radius: 999px; padding: 7px 12px; cursor: pointer; }
+  .primary { border: 0; background: #2563eb; color: #fff; border-radius: 10px; padding: 11px 16px; font-weight: 700; cursor: pointer; }
+  .primary:disabled, .ghost:disabled, .secondary:disabled { opacity: .55; cursor: default; }
+  .banner { margin: 12px auto 0; max-width: 760px; padding: 10px 14px; border-radius: 10px; background: #fef2f2; color: #991b1b; border: 1px solid #fecaca; }
+  .setup-wrap { padding: 24px 14px 40px; }
+  .card { max-width: 460px; margin: 0 auto; background: #fff; border: 1px solid #dbe3ee; border-radius: 18px; padding: 24px; box-shadow: 0 10px 30px rgba(15,23,42,.08); }
+  .eyebrow { color: #2563eb; font-weight: 700; font-size: 13px; margin: 0 0 6px; }
+  h2 { margin: 0 0 8px; font-size: 24px; }
+  .muted { color: #64748b; line-height: 1.6; }
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: #eef2f7; padding: 5px; border-radius: 12px; margin: 18px 0; }
+  .tab { border: 0; background: transparent; border-radius: 9px; padding: 9px; cursor: pointer; color: #475569; font-weight: 700; }
+  .tab.active { background: #fff; color: #17233b; box-shadow: 0 1px 5px rgba(15,23,42,.12); }
+  label { display: block; font-weight: 700; font-size: 14px; margin: 14px 0; }
+  input, textarea { width: 100%; margin-top: 6px; border: 1px solid #cbd5e1; border-radius: 10px; padding: 11px 12px; background: #fff; color: #17233b; }
+  small { display: block; margin-top: 5px; color: #64748b; font-weight: 400; line-height: 1.5; }
+  .prefix { display: flex; align-items: center; gap: 6px; }
+  .prefix input { flex: 1; }
+  .full { width: 100%; margin-top: 8px; }
+  .fine { font-size: 12px; color: #64748b; line-height: 1.6; }
+  .chat-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); max-width: 1100px; margin: 0 auto; height: calc(100dvh - 59px); }
+  .members { background: #f8fafc; border-right: 1px solid #dbe3ee; padding: 16px; overflow: auto; }
+  .members h2 { font-size: 16px; display: inline; }
+  .count { color: #64748b; font-size: 13px; margin-left: 6px; }
+  .member-list { list-style: none; padding: 0; margin: 14px 0; }
+  .member { display: flex; align-items: center; gap: 8px; width: 100%; text-align: left; border: 0; background: transparent; padding: 9px 8px; border-radius: 10px; cursor: pointer; }
+  .member:hover { background: #e8eef7; }
+  .dot { width: 9px; height: 9px; border-radius: 50%; background: #cbd5e1; flex: none; }
+  .dot.online { background: #22c55e; }
+  .member-main { min-width: 0; flex: 1; }
+  .member-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .member-sub { font-size: 12px; color: #64748b; }
+  .ban { border: 0; background: transparent; color: #dc2626; cursor: pointer; font-size: 12px; }
+  .chat-panel { display: flex; flex-direction: column; min-width: 0; background: #fff; }
+  .messages { flex: 1; overflow: auto; padding: 18px; }
+  .empty { color: #64748b; text-align: center; margin-top: 40px; }
+  .message { display: flex; gap: 10px; padding: 9px 10px; border-radius: 12px; }
+  .message:hover { background: #f8fafc; }
+  .message.mentioned { background: #fff7d6; }
+  .avatar { width: 36px; height: 36px; border-radius: 50%; background: #dbeafe; color: #1d4ed8; display: grid; place-items: center; font-weight: 800; flex: none; }
+  .msg-main { min-width: 0; flex: 1; }
+  .msg-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .msg-name { font-weight: 800; }
+  .msg-meta { color: #64748b; font-size: 12px; }
+  .msg-body { white-space: pre-wrap; overflow-wrap: anywhere; line-height: 1.55; margin-top: 2px; }
+  .mention { color: #1d4ed8; font-weight: 800; background: #dbeafe; border-radius: 5px; padding: 0 3px; }
+  .delete { border: 0; background: transparent; color: #94a3b8; cursor: pointer; align-self: flex-start; }
+  .composer { display: flex; gap: 10px; padding: 12px 14px 6px; border-top: 1px solid #e2e8f0; }
+  .composer-box { position: relative; flex: 1; }
+  textarea { margin: 0; resize: none; max-height: 130px; }
+  .help { margin: 0; padding: 0 16px 10px; color: #94a3b8; font-size: 12px; }
+  .mention-menu { position: absolute; left: 0; right: 0; bottom: calc(100% + 8px); background: #fff; border: 1px solid #dbe3ee; border-radius: 12px; box-shadow: 0 12px 30px rgba(15,23,42,.16); overflow: hidden; z-index: 4; }
+  .mention-item { display: block; width: 100%; text-align: left; border: 0; background: #fff; padding: 10px 12px; cursor: pointer; }
+  .mention-item.active, .mention-item:hover { background: #eff6ff; }
+  dialog { border: 0; border-radius: 18px; padding: 0; width: min(440px, calc(100vw - 28px)); }
+  dialog::backdrop { background: rgba(15,23,42,.45); }
+  .dialog-card { padding: 22px; }
+  .dialog-head { display: flex; justify-content: space-between; align-items: center; }
+  .icon { border: 0; background: transparent; font-size: 24px; cursor: pointer; }
+  hr { border: 0; border-top: 1px solid #e2e8f0; margin: 20px 0; }
+  .toast { position: fixed; left: 50%; bottom: 22px; transform: translateX(-50%); background: #17233b; color: #fff; padding: 11px 16px; border-radius: 999px; z-index: 10; max-width: calc(100vw - 28px); text-align: center; }
+  .mobile-only { display: none; }
+  @media (max-width: 720px) {
+    .chat-layout { grid-template-columns: 1fr; }
+    .members { display: none; position: fixed; inset: 59px 0 0 auto; width: min(300px, 85vw); z-index: 6; box-shadow: -10px 0 30px rgba(15,23,42,.15); }
+    .members.open { display: block; }
+    .mobile-only { display: inline-block; }
+    .messages { padding: 12px 8px; }
+    .topbar { padding: 9px 10px; }
+    .ghost { padding: 6px 9px; font-size: 13px; }
+  }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand">
+    <div class="brand-mark">#</div>
+    <div>
+      <h1 id="roomTitle">クラスチャット</h1>
+      <p id="status" class="status">準備中…</p>
+    </div>
+  </div>
+  <div class="actions">
+    <button id="copyInvite" class="ghost" type="button" hidden>招待リンクをコピー</button>
+    <button id="membersToggle" class="ghost mobile-only" type="button" hidden>メンバー</button>
+    <button id="settingsOpen" class="ghost" type="button" hidden>設定</button>
+    <button id="logoutTop" class="ghost" type="button" hidden>ログアウト</button>
+  </div>
+</header>
+
+<div id="errorBanner" class="banner" hidden></div>
+
+<main id="setupView" class="setup-wrap">
+  <section class="card">
+    <p class="eyebrow">リンク限定・ブラウザチャット</p>
+    <h2>1年B組チャット</h2>
+    <p class="muted">招待リンクを知っている人だけが参加できます。承認はありません。</p>
+
+    <div class="tabs">
+      <button id="loginTab" class="tab active" type="button">ログイン</button>
+      <button id="signupTab" class="tab" type="button">はじめて使う</button>
+    </div>
+
+    <form id="authForm">
+      <label>生徒ID（7桁）
+        <input id="studentId" inputmode="numeric" autocomplete="username" pattern="[0-9]{7}" maxlength="7" placeholder="例：1234567" required>
+        <small>学校メールは「生徒ID@jhs.edu.iwate-u.ac.jp」として扱います。</small>
+      </label>
+      <label>パスワード
+        <input id="password" type="password" autocomplete="current-password" minlength="8" placeholder="8文字以上" required>
+        <small>学校アカウントのパスワードとは別の、このチャット専用パスワードにしてください。</small>
+      </label>
+      <div id="signupFields" hidden>
+        <label>パスワード（確認）
+          <input id="passwordConfirm" type="password" autocomplete="new-password" minlength="8" placeholder="もう一度入力">
+        </label>
+        <label>表示名
+          <input id="displayName" maxlength="30" placeholder="例：悠真" autocomplete="name">
+        </label>
+        <label>メンション用ID
+          <span class="prefix"><span>@</span><input id="handle" maxlength="20" pattern="[A-Za-z0-9_]{2,20}" placeholder="yuma" autocomplete="username"></span>
+          <small>半角英数字と _ で2〜20文字。例：@yuma</small>
+        </label>
+      </div>
+      <button id="authSubmit" class="primary full" type="submit">ログインする</button>
+    </form>
+    <p class="fine">招待リンクをSNSなどに公開しないでください。</p>
+  </section>
+</main>
+
+<main id="chatView" class="chat-layout" hidden>
+  <aside id="membersPanel" class="members">
+    <h2>メンバー</h2><span id="memberCount" class="count"></span>
+    <ul id="memberList" class="member-list"></ul>
+    <p class="fine">名前を押すと、入力欄にメンションが入ります。</p>
+  </aside>
+  <section class="chat-panel">
+    <div id="messages" class="messages"></div>
+    <form id="composer" class="composer">
+      <div class="composer-box">
+        <div id="mentionMenu" class="mention-menu" hidden></div>
+        <textarea id="messageInput" rows="1" maxlength="1000" placeholder="メッセージを入力（@でメンション）"></textarea>
+      </div>
+      <button id="sendButton" class="primary" type="submit">送信</button>
+    </form>
+    <p class="help">Enterで送信、Shift + Enterで改行</p>
+  </section>
+</main>
+
+<dialog id="settingsDialog">
+  <div class="dialog-card">
+    <div class="dialog-head">
+      <h2>設定</h2>
+      <button id="settingsClose" class="icon" type="button" aria-label="閉じる">×</button>
+    </div>
+    <label>表示名<input id="settingsName" maxlength="30"></label>
+    <label>メンション用ID
+      <span class="prefix"><span>@</span><input id="settingsHandle" maxlength="20" pattern="[A-Za-z0-9_]{2,20}"></span>
+    </label>
+    <button id="saveProfile" class="primary full" type="button">名前を保存</button>
+    <hr>
+    <p id="accountText" class="muted"></p>
+    <button id="notificationButton" class="secondary" type="button">メンション通知を許可する</button>
+    <section id="adminSection" hidden>
+      <hr>
+      <h3>管理者</h3>
+      <p class="muted">招待リンクが漏れたら、新しいリンクに変更してください。</p>
+      <button id="rotateInvite" class="secondary" type="button">招待リンクを変更する</button>
+    </section>
+    <section id="claimSection">
+      <hr>
+      <h3>管理者に戻る</h3>
+      <label>管理者トークン<input id="claimToken" autocomplete="off"></label>
+      <button id="claimAdmin" class="secondary" type="button">管理者になる</button>
+    </section>
+  </div>
+</dialog>
+
+<div id="toast" class="toast" hidden></div>
+
+<script>
+  var INVITE = '<?= invite ?>';
+  var state = {
+    mode: 'login',
+    sessionToken: '',
+    me: null,
+    members: [],
+    messages: [],
+    pollTimer: null,
+    mentionIndex: 0,
+    mentionMatches: [],
+    lastMessageId: 0,
+    firstLoad: true
+  };
+  try { state.sessionToken = localStorage.getItem('class1b-session') || ''; } catch (e) {}
+
+  function $(id) { return document.getElementById(id); }
+  function esc(text) {
+    return String(text == null ? '' : text).replace(/[&<>"']/g, function(c) {
+      return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c];
+    });
+  }
+  function toast(text) {
+    var el = $('toast');
+    el.textContent = text;
+    el.hidden = false;
+    setTimeout(function() { el.hidden = true; }, 3200);
+  }
+  function showError(text) {
+    var el = $('errorBanner');
+    el.textContent = text || '';
+    el.hidden = !text;
+  }
+  function callApi(name, args) {
+    return new Promise(function(resolve, reject) {
+      var runner = google.script.run.withSuccessHandler(resolve).withFailureHandler(reject);
+      runner[name].apply(runner, args);
+    });
+  }
+  function setMode(mode) {
+    state.mode = mode;
+    $('loginTab').classList.toggle('active', mode === 'login');
+    $('signupTab').classList.toggle('active', mode === 'signup');
+    $('signupFields').hidden = mode !== 'signup';
+    $('authSubmit').textContent = mode === 'signup' ? '登録して入る' : 'ログインする';
+    $('password').autocomplete = mode === 'signup' ? 'new-password' : 'current-password';
+  }
+  $('loginTab').addEventListener('click', function() { setMode('login'); });
+  $('signupTab').addEventListener('click', function() { setMode('signup'); });
+
+  $('authForm').addEventListener('submit', function(event) {
+    event.preventDefault();
+    showError('');
+    if (!INVITE) { showError('招待リンクから入ってください。'); return; }
+    var studentId = $('studentId').value.trim();
+    var password = $('password').value;
+    var button = $('authSubmit');
+    button.disabled = true;
+    button.textContent = '確認中…';
+
+    var promise;
+    if (state.mode === 'signup') {
+      if (password !== $('passwordConfirm').value) {
+        button.disabled = false; setMode('signup');
+        showError('パスワード（確認）が一致しません。');
+        return;
+      }
+      promise = callApi('apiRegister', [INVITE, studentId, password, $('displayName').value.trim(), $('handle').value.trim()]);
+    } else {
+      promise = callApi('apiLogin', [INVITE, studentId, password]);
+    }
+
+    promise.then(function(result) {
+      if (!result.ok) throw new Error(result.error);
+      state.sessionToken = result.sessionToken;
+      try { localStorage.setItem('class1b-session', state.sessionToken); } catch (e) {}
+      return loadState(true);
+    }).catch(function(error) {
+      showError(error.message || 'ログインできませんでした。');
+    }).finally(function() {
+      button.disabled = false;
+      setMode(state.mode);
+    });
+  });
+
+  function loadState(enterChat) {
+    if (!state.sessionToken) return Promise.resolve(false);
+    return callApi('apiState', [INVITE, state.sessionToken]).then(function(result) {
+      if (!result.ok) throw new Error(result.error);
+      var previousLast = state.lastMessageId;
+      state.me = result.me;
+      state.members = result.members;
+      state.messages = result.messages;
+      $('roomTitle').textContent = result.roomName + 'チャット';
+      $('status').textContent = '接続中・自動更新';
+      renderMembers();
+      renderMessages();
+      if (enterChat || !$('chatView').hidden) showChat();
+      var newest = state.messages.length ? state.messages[state.messages.length - 1].id : 0;
+      if (!state.firstLoad && newest > previousLast) notifyMentions(previousLast);
+      state.lastMessageId = Math.max(state.lastMessageId, newest);
+      state.firstLoad = false;
+      return true;
+    });
+  }
+
+  function showChat() {
+    $('setupView').hidden = true;
+    $('chatView').hidden = false;
+    $('copyInvite').hidden = false;
+    $('membersToggle').hidden = false;
+    $('settingsOpen').hidden = false;
+    $('logoutTop').hidden = false;
+    if (!state.pollTimer) {
+      state.pollTimer = setInterval(function() {
+        loadState(false).catch(function() { $('status').textContent = '再接続中…'; });
+      }, 3000);
+    }
+    scrollMessages();
+  }
+
+  function showSetup() {
+    $('setupView').hidden = false;
+    $('chatView').hidden = true;
+    $('copyInvite').hidden = true;
+    $('membersToggle').hidden = true;
+    $('settingsOpen').hidden = true;
+    $('logoutTop').hidden = true;
+    $('status').textContent = INVITE ? 'ログインしてください' : '招待リンクが必要です';
+    if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
+  }
+
+  function renderMembers() {
+    $('memberCount').textContent = state.members.length + '人';
+    var now = Date.now();
+    var sorted = state.members.slice().sort(function(a, b) {
+      if (a.studentId === state.me.studentId) return -1;
+      if (b.studentId === state.me.studentId) return 1;
+      return a.displayName.localeCompare(b.displayName, 'ja');
+    });
+    $('memberList').innerHTML = sorted.map(function(member) {
+      var online = now - member.lastSeen < 30000;
+      var ban = state.me.isAdmin && member.studentId !== state.me.studentId
+        ? '<button class="ban" data-ban="' + esc(member.studentId) + '" type="button">停止</button>' : '';
+      return '<li><div style="display:flex;align-items:center">' +
+        '<button class="member" data-handle="' + esc(member.handle) + '" type="button">' +
+        '<span class="dot' + (online ? ' online' : '') + '"></span>' +
+        '<span class="member-main"><span class="member-name">' + esc(member.displayName) + (member.isAdmin ? '（管理者）' : '') + '</span><br>' +
+        '<span class="member-sub">@' + esc(member.handle) + '・' + esc(member.studentId) + '</span></span></button>' + ban + '</div></li>';
+    }).join('');
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-handle]'), function(button) {
+      button.addEventListener('click', function() {
+        insertMention(button.getAttribute('data-handle'));
+        $('membersPanel').classList.remove('open');
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-ban]'), function(button) {
+      button.addEventListener('click', function() {
+        if (!confirm('このメンバーを参加停止にしますか？')) return;
+        callApi('apiBanMember', [INVITE, state.sessionToken, button.getAttribute('data-ban')]).then(function(result) {
+          if (!result.ok) throw new Error(result.error);
+          toast('参加停止にしました。');
+          return loadState(false);
+        }).catch(function(e) { toast(e.message); });
+      });
+    });
+  }
+
+  function formatBody(body) {
+    return esc(body).replace(/@([A-Za-z0-9_]{2,20})/g, '<span class="mention">@$1</span>');
+  }
+  function renderMessages() {
+    var box = $('messages');
+    var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
+    if (!state.messages.length) {
+      box.innerHTML = '<p class="empty">まだ投稿がありません。最初のメッセージを送ってみよう。</p>';
+      return;
+    }
+    box.innerHTML = state.messages.map(function(message) {
+      var mentioned = state.me && new RegExp('@' + state.me.handle + '(?![A-Za-z0-9_])', 'i').test(message.body);
+      var time = new Date(message.createdAt).toLocaleString('ja-JP', { month: 'numeric', day: 'numeric', hour: '2-digit', minute: '2-digit' });
+      var canDelete = !message.deleted && state.me && (message.studentId === state.me.studentId || state.me.isAdmin);
+      return '<article class="message' + (mentioned ? ' mentioned' : '') + '">' +
+        '<div class="avatar">' + esc(message.displayName.slice(0, 1)) + '</div>' +
+        '<div class="msg-main"><div class="msg-head"><span class="msg-name">' + esc(message.displayName) + '</span>' +
+        '<span class="msg-meta">@' + esc(message.handle) + '・' + esc(time) + '</span></div>' +
+        '<div class="msg-body">' + (message.deleted ? '<span class="muted">削除された投稿</span>' : formatBody(message.body)) + '</div></div>' +
+        (canDelete ? '<button class="delete" data-delete="' + message.id + '" type="button" aria-label="削除">×</button>' : '') +
+        '</article>';
+    }).join('');
+
+    Array.prototype.forEach.call(document.querySelectorAll('[data-delete]'), function(button) {
+      button.addEventListener('click', function() {
+        if (!confirm('この投稿を削除しますか？')) return;
+        callApi('apiDeleteMessage', [INVITE, state.sessionToken, Number(button.getAttribute('data-delete'))]).then(function(result) {
+          if (!result.ok) throw new Error(result.error);
+          return loadState(false);
+        }).catch(function(e) { toast(e.message); });
+      });
+    });
+    if (nearBottom || state.firstLoad) scrollMessages();
+  }
+  function scrollMessages() {
+    var box = $('messages');
+    box.scrollTop = box.scrollHeight;
+  }
+  function notifyMentions(afterId) {
+    if (!state.me || !('Notification' in window) || Notification.permission !== 'granted') return;
+    state.messages.forEach(function(message) {
+      if (message.id > afterId && message.studentId !== state.me.studentId &&
+          new RegExp('@' + state.me.handle + '(?![A-Za-z0-9_])', 'i').test(message.body)) {
+        new Notification(message.displayName + 'さんからメンション', { body: message.body });
+      }
+    });
+  }
+
+  function insertMention(handle) {
+    var input = $('messageInput');
+    var start = input.selectionStart || input.value.length;
+    var before = input.value.slice(0, start);
+    var after = input.value.slice(start);
+    var prefix = before && !/\s$/.test(before) ? ' ' : '';
+    input.value = before + prefix + '@' + handle + ' ' + after;
+    input.focus();
+    var pos = (before + prefix + '@' + handle + ' ').length;
+    input.setSelectionRange(pos, pos);
+    hideMentionMenu();
+  }
+
+  function updateMentionMenu() {
+    var input = $('messageInput');
+    var before = input.value.slice(0, input.selectionStart || 0);
+    var match = before.match(/@([A-Za-z0-9_]*)$/);
+    if (!match) { hideMentionMenu(); return; }
+    var query = match[1].toLowerCase();
+    state.mentionMatches = state.members.filter(function(member) {
+      return member.handle.toLowerCase().indexOf(query) === 0 ||
+             member.displayName.toLowerCase().indexOf(query) !== -1;
+    }).slice(0, 8);
+    state.mentionIndex = 0;
+    if (!state.mentionMatches.length) { hideMentionMenu(); return; }
+    renderMentionMenu();
+  }
+  function renderMentionMenu() {
+    var menu = $('mentionMenu');
+    menu.innerHTML = state.mentionMatches.map(function(member, i) {
+      return '<button class="mention-item' + (i === state.mentionIndex ? ' active' : '') + '" data-index="' + i + '" type="button">' +
+        '<strong>' + esc(member.displayName) + '</strong> <span class="muted">@' + esc(member.handle) + '</span></button>';
+    }).join('');
+    menu.hidden = false;
+    Array.prototype.forEach.call(menu.querySelectorAll('[data-index]'), function(button) {
+      button.addEventListener('mousedown', function(event) {
+        event.preventDefault();
+        chooseMention(Number(button.getAttribute('data-index')));
+      });
+    });
+  }
+  function hideMentionMenu() {
+    $('mentionMenu').hidden = true;
+    state.mentionMatches = [];
+  }
+  function chooseMention(index) {
+    var member = state.mentionMatches[index];
+    if (!member) return;
+    var input = $('messageInput');
+    var cursor = input.selectionStart || input.value.length;
+    var before = input.value.slice(0, cursor).replace(/@([A-Za-z0-9_]*)$/, '@' + member.handle + ' ');
+    input.value = before + input.value.slice(cursor);
+    input.focus();
+    input.setSelectionRange(before.length, before.length);
+    hideMentionMenu();
+  }
+
+  var input = $('messageInput');
+  input.addEventListener('input', function() {
+    input.style.height = 'auto';
+    input.style.height = Math.min(input.scrollHeight, 130) + 'px';
+    updateMentionMenu();
+  });
+  input.addEventListener('keydown', function(event) {
+    if (!$('mentionMenu').hidden && state.mentionMatches.length) {
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+        event.preventDefault();
+        state.mentionIndex = (state.mentionIndex + (event.key === 'ArrowDown' ? 1 : -1) + state.mentionMatches.length) % state.mentionMatches.length;
+        renderMentionMenu();
+        return;
+      }
+      if (event.key === 'Tab' || event.key === 'Enter') {
+        event.preventDefault();
+        chooseMention(state.mentionIndex);
+        return;
+      }
+      if (event.key === 'Escape') { hideMentionMenu(); return; }
+    }
+    if (event.key === 'Enter' && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      $('composer').requestSubmit();
+    }
+  });
+
+  $('composer').addEventListener('submit', function(event) {
+    event.preventDefault();
+    var body = input.value.trim();
+    if (!body) return;
+    $('sendButton').disabled = true;
+    callApi('apiSend', [INVITE, state.sessionToken, body]).then(function(result) {
+      if (!result.ok) throw new Error(result.error);
+      input.value = '';
+      input.style.height = 'auto';
+      hideMentionMenu();
+      return loadState(false);
+    }).then(function() {
+      scrollMessages();
+    }).catch(function(e) {
+      toast(e.message || '送信できませんでした。');
+    }).finally(function() {
+      $('sendButton').disabled = false;
+      input.focus();
+    });
+  });
+
+  function logout() {
+    var token = state.sessionToken;
+    state.sessionToken = '';
+    state.me = null;
+    try { localStorage.removeItem('class1b-session'); } catch (e) {}
+    showSetup();
+    if (token) callApi('apiLogout', [token]).catch(function() {});
+  }
+  $('logoutTop').addEventListener('click', logout);
+  $('membersToggle').addEventListener('click', function() { $('membersPanel').classList.toggle('open'); });
+
+  $('copyInvite').addEventListener('click', function() {
+    var url = location.href.split('#')[0];
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function() { toast('招待リンクをコピーしました。'); });
+    } else {
+      prompt('招待リンクをコピーしてください。', url);
+    }
+  });
+
+  $('settingsOpen').addEventListener('click', function() {
+    if (!state.me) return;
+    $('settingsName').value = state.me.displayName;
+    $('settingsHandle').value = state.me.handle;
+    $('accountText').textContent = '生徒ID ' + state.me.studentId + '（' + state.me.studentId + '@jhs.edu.iwate-u.ac.jp）';
+    $('adminSection').hidden = !state.me.isAdmin;
+    $('claimSection').hidden = state.me.isAdmin;
+    $('settingsDialog').showModal();
+  });
+  $('settingsClose').addEventListener('click', function() { $('settingsDialog').close(); });
+  $('saveProfile').addEventListener('click', function() {
+    callApi('apiUpdateProfile', [INVITE, state.sessionToken, $('settingsName').value.trim(), $('settingsHandle').value.trim()]).then(function(result) {
+      if (!result.ok) throw new Error(result.error);
+      toast('保存しました。');
+      return loadState(false);
+    }).catch(function(e) { toast(e.message); });
+  });
+  $('notificationButton').addEventListener('click', function() {
+    if (!('Notification' in window)) { toast('このブラウザでは通知を使えません。'); return; }
+    Notification.requestPermission().then(function(permission) {
+      toast(permission === 'granted' ? 'メンション通知を許可しました。' : '通知は許可されませんでした。');
+    });
+  });
+  $('rotateInvite').addEventListener('click', function() {
+    if (!confirm('招待リンクを変更しますか？古いリンクでは入れなくなります。')) return;
+    callApi('apiRotateInvite', [INVITE, state.sessionToken]).then(function(result) {
+      if (!result.ok) throw new Error(result.error);
+      var url = location.href.split('?')[0] + '?invite=' + encodeURIComponent(result.inviteToken);
+      prompt('新しい招待リンクです。コピーしてクラスに渡してください。', url);
+      INVITE = result.inviteToken;
+    }).catch(function(e) { toast(e.message); });
+  });
+  $('claimAdmin').addEventListener('click', function() {
+    callApi('apiClaimAdmin', [INVITE, state.sessionToken, $('claimToken').value.trim()]).then(function(result) {
+      if (!result.ok) throw new Error(result.error);
+      toast('管理者になりました。');
+      $('settingsDialog').close();
+      return loadState(false);
+    }).catch(function(e) { toast(e.message); });
+  });
+
+  if (!INVITE) {
+    showSetup();
+    showError('招待リンクから入ってください。');
+  } else if (state.sessionToken) {
+    loadState(true).catch(function() {
+      state.sessionToken = '';
+      try { localStorage.removeItem('class1b-session'); } catch (e) {}
+      showSetup();
+    });
+  } else {
+    showSetup();
+  }
+</script>
+</body>
+</html>
