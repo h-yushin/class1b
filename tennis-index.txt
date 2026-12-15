@@ -99,6 +99,10 @@
   .event-title { font-weight: 800; }
   .event-meta { color: #64748b; font-size: 13px; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
   .time-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .pin-check { display: flex; align-items: center; gap: 8px; font-weight: 700; }
+  .pin-check input { width: auto; }
+  .pin-button { border: 1px solid #bbd8c2; background: #fff; color: #15803d; border-radius: 999px; padding: 6px 10px; font-weight: 800; cursor: pointer; white-space: nowrap; }
+  .pin-button.active { background: #16a34a; color: #fff; }
   @media (max-width: 720px) { .day { min-height: 58px; padding: 4px; } .day-event { font-size: 10px; } }
   @media (max-width: 720px) {
     .chat-layout { grid-template-columns: 1fr; }
@@ -191,6 +195,10 @@
 </main>
 
 <main id="calendarView" class="calendar-wrap" hidden>
+  <section id="pinnedSection" class="calendar-card" hidden>
+    <h2>固定した予定</h2>
+    <ul id="pinnedList" class="event-list"></ul>
+  </section>
   <section class="calendar-card">
     <div class="calendar-head">
       <button id="prevMonth" class="secondary" type="button">前月</button>
@@ -216,6 +224,7 @@
       <label>予定名<input id="eventTitle" maxlength="60" required></label>
       <label>場所<input id="eventPlace" maxlength="60"></label>
       <label>メモ<textarea id="eventMemo" rows="3" maxlength="300"></textarea></label>
+      <label class="pin-check"><input id="eventPinned" type="checkbox">上に固定する</label>
       <button id="eventSubmit" class="primary full" type="submit">予定を追加する</button>
     </form>
   </section>
@@ -619,6 +628,7 @@
     var year = state.calendarCursor.getFullYear();
     var month = state.calendarCursor.getMonth();
     $('calendarTitle').textContent = year + '年' + (month + 1) + '月';
+    renderPinned();
     var first = new Date(year, month, 1);
     var start = new Date(year, month, 1 - first.getDay());
     var todayKey = dateKey(new Date());
@@ -649,7 +659,8 @@
 
     var selected = state.selectedDate.split('-');
     $('selectedDateTitle').textContent = Number(selected[1]) + '月' + Number(selected[2]) + '日の予定';
-    var events = state.events.filter(function(ev) { return ev.date === state.selectedDate; });
+    var events = state.events.filter(function(ev) { return ev.date === state.selectedDate; })
+      .sort(function(a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
     if (!events.length) {
       $('eventList').innerHTML = '<li class="muted">予定はありません。</li>';
     } else {
@@ -661,6 +672,7 @@
           '<div class="event-meta">' + esc(time) + (ev.place ? '・' + esc(ev.place) : '') + '</div>' +
           (ev.memo ? '<div class="event-meta">' + esc(ev.memo) + '</div>' : '') +
           '<div class="event-meta">追加：' + esc(ev.displayName) + '</div></div>' +
+          (canDelete ? '<button class="pin-button' + (ev.pinned ? ' active' : '') + '" data-pin-event="' + ev.id + '" type="button">' + (ev.pinned ? '固定中' : '固定') + '</button>' : '') +
           (canDelete ? '<button class="delete" data-delete-event="' + ev.id + '" type="button" aria-label="削除">×</button>' : '') +
           '</li>';
       }).join('');
@@ -674,7 +686,36 @@
           }).catch(function(e) { toast(e.message); });
         });
       });
+      bindPinButtons($('eventList'));
     }
+  }
+
+  function bindPinButtons(scope) {
+    Array.prototype.forEach.call(scope.querySelectorAll('[data-pin-event]'), function(button) {
+      button.addEventListener('click', function() {
+        callApi('apiTogglePin', [INVITE, state.sessionToken, Number(button.getAttribute('data-pin-event'))]).then(function(result) {
+          if (!result.ok) throw new Error(result.error);
+          toast(result.pinned ? '上に固定しました。' : '固定を外しました。');
+          return loadState(false);
+        }).catch(function(e) { toast(e.message); });
+      });
+    });
+  }
+  function renderPinned() {
+    var pinned = state.events.filter(function(ev) { return ev.pinned; });
+    $('pinnedSection').hidden = !pinned.length;
+    $('pinnedList').innerHTML = pinned.map(function(ev) {
+      var parts = ev.date.split('-');
+      var time = ev.startTime ? ev.startTime + (ev.endTime ? '〜' + ev.endTime : '') : '時間未定';
+      var canPin = state.me && (ev.studentId === state.me.studentId || state.me.isAdmin);
+      return '<li class="event-item"><div class="event-main">' +
+        '<div class="event-title">' + esc(ev.title) + '</div>' +
+        '<div class="event-meta">' + Number(parts[1]) + '月' + Number(parts[2]) + '日・' + esc(time) +
+        (ev.place ? '・' + esc(ev.place) : '') + '</div></div>' +
+        (canPin ? '<button class="pin-button active" data-pin-event="' + ev.id + '" type="button">固定中</button>' : '') +
+        '</li>';
+    }).join('');
+    bindPinButtons($('pinnedList'));
   }
 
   $('eventForm').addEventListener('submit', function(event) {
@@ -683,7 +724,7 @@
     callApi('apiAddEvent', [
       INVITE, state.sessionToken,
       $('eventDate').value, $('eventStart').value, $('eventEnd').value,
-      $('eventTitle').value.trim(), $('eventPlace').value.trim(), $('eventMemo').value.trim()
+      $('eventTitle').value.trim(), $('eventPlace').value.trim(), $('eventMemo').value.trim(), $('eventPinned').checked
     ]).then(function(result) {
       if (!result.ok) throw new Error(result.error);
       state.selectedDate = $('eventDate').value;
@@ -692,6 +733,7 @@
       $('eventTitle').value = '';
       $('eventPlace').value = '';
       $('eventMemo').value = '';
+      $('eventPinned').checked = false;
       toast('予定を追加しました。');
       return loadState(false);
     }).catch(function(e) {

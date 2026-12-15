@@ -25,7 +25,7 @@ function getBook_() {
   ensureSheet_(book, 'users', ['studentId','displayName','handle','salt','passHash','isAdmin','banned','createdAt','lastSeen']);
   ensureSheet_(book, 'sessions', ['tokenHash','studentId','expiresAt']);
   ensureSheet_(book, 'messages', ['id','studentId','displayName','handle','body','createdAt','deleted']);
-  ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted']);
+  ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted','pinned']);
   const first = book.getSheets()[0];
   if (first && ['users','sessions','messages','events'].indexOf(first.getName()) === -1 && first.getLastRow() === 0) {
     book.deleteSheet(first);
@@ -217,7 +217,8 @@ function apiState(invite, sessionToken) {
         memo: String(ev.memo || ''),
         studentId: String(ev.studentId),
         displayName: String(ev.displayName),
-        createdAt: Number(ev.createdAt)
+        createdAt: Number(ev.createdAt),
+        pinned: ev.pinned === true || ev.pinned === 'TRUE'
       };
     })
     .sort(function(a, b) {
@@ -325,7 +326,7 @@ function apiClaimAdmin(invite, sessionToken, adminToken) {
 }
 
 
-function apiAddEvent(invite, sessionToken, date, startTime, endTime, title, place, memo) {
+function apiAddEvent(invite, sessionToken, date, startTime, endTime, title, place, memo, pinned) {
   if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
   date = String(date || '').trim();
   startTime = String(startTime || '').trim();
@@ -350,7 +351,7 @@ function apiAddEvent(invite, sessionToken, date, startTime, endTime, title, plac
     const sheet = book.getSheetByName('events');
     const all = rows_(sheet);
     const id = all.length ? Math.max.apply(null, all.map(function(ev) { return Number(ev.id) || 0; })) + 1 : 1;
-    sheet.appendRow([id, date, startTime, endTime, title, place, memo, String(me.studentId), String(me.displayName), Date.now(), false]);
+    sheet.appendRow([id, date, startTime, endTime, title, place, memo, String(me.studentId), String(me.displayName), Date.now(), false, pinned === true]);
     return { ok: true, id: id };
   } finally {
     lock.releaseLock();
@@ -370,6 +371,26 @@ function apiDeleteEvent(invite, sessionToken, eventId) {
       if (!mine && !publicUser_(me).isAdmin) return fail_('この予定は削除できません。');
       sheet.getRange(all[i]._row, 11).setValue(true);
       return { ok: true };
+    }
+  }
+  return fail_('予定が見つかりません。');
+}
+
+
+function apiTogglePin(invite, sessionToken, eventId) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me) return fail_('ログインが必要です。');
+  const sheet = book.getSheetByName('events');
+  const all = rows_(sheet);
+  for (let i = 0; i < all.length; i++) {
+    if (Number(all[i].id) === Number(eventId)) {
+      const mine = String(all[i].studentId) === String(me.studentId);
+      if (!mine && !publicUser_(me).isAdmin) return fail_('この予定は固定できません。');
+      const pinned = !(all[i].pinned === true || all[i].pinned === 'TRUE');
+      sheet.getRange(all[i]._row, 12).setValue(pinned);
+      return { ok: true, pinned: pinned };
     }
   }
   return fail_('予定が見つかりません。');
