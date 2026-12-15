@@ -284,7 +284,14 @@
     <hr>
     <h3>ホーム画面でログインを保持</h3>
     <p class="muted">下のリンクをコピーしてSafariで開き、「ホーム画面に追加」すると、次からログインなしで開けます。このリンクは他の人に渡さないでください。</p>
-    <button id="copyHomeLink" class="secondary" type="button">ホーム画面用リンクをコピー</button>
+<button id="copyHomeLink" class="secondary" type="button">ホーム画面用リンクをコピー</button>
+    <hr>
+    <h3>v1.1</h3>
+    <ul class="muted">
+      <li>カレンダーに終日・複数日予定を実装しました。</li>
+      <li>カレンダー、チャット、メンション、出欠連絡の通知を実装しました。</li>
+      <li>ホーム画面でログインを保持できるようにしました。</li>
+    </ul>
     <section id="adminSection" hidden>
       <hr>
       <h3>管理者</h3>
