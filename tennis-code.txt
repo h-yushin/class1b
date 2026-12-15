@@ -1,0 +1,376 @@
+const ROOM_NAME = '男子テニス部';
+const INVITE_HASH = 'c781d750cf30977db4464837d02cca12872012af688f771f733aebd45a337006';
+const ADMIN_HASH = '11035f61abe8ce3dfa10eb93b785a12bd35c3f10fded5418b89e3187eacb9ee3';
+const SESSION_DAYS = 30;
+
+function doGet(e) {
+  const template = HtmlService.createTemplateFromFile('Index');
+  template.invite = (e && e.parameter && e.parameter.invite) || '';
+  return template.evaluate()
+    .setTitle('男子テニス部')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getBook_() {
+  const props = PropertiesService.getScriptProperties();
+  let id = props.getProperty('SPREADSHEET_ID');
+  let book;
+  if (id) {
+    book = SpreadsheetApp.openById(id);
+  } else {
+    book = SpreadsheetApp.create('tennis-chat-data');
+    props.setProperty('SPREADSHEET_ID', book.getId());
+  }
+  ensureSheet_(book, 'users', ['studentId','displayName','handle','salt','passHash','isAdmin','banned','createdAt','lastSeen']);
+  ensureSheet_(book, 'sessions', ['tokenHash','studentId','expiresAt']);
+  ensureSheet_(book, 'messages', ['id','studentId','displayName','handle','body','createdAt','deleted']);
+  ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted']);
+  const first = book.getSheets()[0];
+  if (first && ['users','sessions','messages','events'].indexOf(first.getName()) === -1 && first.getLastRow() === 0) {
+    book.deleteSheet(first);
+  }
+  return book;
+}
+
+function ensureSheet_(book, name, headers) {
+  let sheet = book.getSheetByName(name);
+  if (!sheet) sheet = book.insertSheet(name);
+  if (sheet.getLastRow() === 0) sheet.appendRow(headers);
+  return sheet;
+}
+
+function rows_(sheet) {
+  const values = sheet.getDataRange().getValues();
+  if (values.length < 2) return [];
+  const headers = values[0];
+  return values.slice(1).map(function(row, i) {
+    const obj = { _row: i + 2 };
+    headers.forEach(function(h, j) { obj[h] = row[j]; });
+    return obj;
+  });
+}
+
+function sha256_(text) {
+  const bytes = Utilities.computeDigest(Utilities.DigestAlgorithm.SHA_256, String(text), Utilities.Charset.UTF_8);
+  return bytes.map(function(b) {
+    const v = b < 0 ? b + 256 : b;
+    return ('0' + v.toString(16)).slice(-2);
+  }).join('');
+}
+
+function passwordHash_(salt, password) {
+  let hash = salt + ':' + password;
+  for (let i = 0; i < 1000; i++) hash = sha256_(hash);
+  return hash;
+}
+
+function inviteOk_(invite) {
+  const props = PropertiesService.getScriptProperties();
+  const hash = props.getProperty('INVITE_HASH') || INVITE_HASH;
+  return !!invite && sha256_(invite) === hash;
+}
+
+function fail_(message) { return { ok: false, error: message }; }
+
+function publicUser_(u) {
+  return {
+    studentId: String(u.studentId),
+    displayName: String(u.displayName),
+    handle: String(u.handle),
+    isAdmin: u.isAdmin === true || u.isAdmin === 'TRUE',
+    banned: u.banned === true || u.banned === 'TRUE',
+    lastSeen: u.lastSeen ? new Date(u.lastSeen).getTime() : 0
+  };
+}
+
+function findUser_(book, studentId) {
+  const users = rows_(book.getSheetByName('users'));
+  for (let i = 0; i < users.length; i++) {
+    if (String(users[i].studentId) === String(studentId)) return users[i];
+  }
+  return null;
+}
+
+function createSession_(book, studentId) {
+  const token = Utilities.getUuid() + Utilities.getUuid();
+  const expires = Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000;
+  book.getSheetByName('sessions').appendRow([sha256_(token), String(studentId), expires]);
+  return token;
+}
+
+function authUser_(book, sessionToken) {
+  if (!sessionToken) return null;
+  const hash = sha256_(sessionToken);
+  const sessions = rows_(book.getSheetByName('sessions'));
+  for (let i = 0; i < sessions.length; i++) {
+    if (String(sessions[i].tokenHash) === hash && Number(sessions[i].expiresAt) > Date.now()) {
+      const user = findUser_(book, sessions[i].studentId);
+      if (user && !(user.banned === true || user.banned === 'TRUE')) return user;
+      return null;
+    }
+  }
+  return null;
+}
+
+function validateProfile_(displayName, handle) {
+  if (!displayName || String(displayName).trim().length < 1 || String(displayName).trim().length > 30) return '表示名は1〜30文字で入力してください。';
+  if (!/^[A-Za-z0-9_]{2,20}$/.test(String(handle || ''))) return 'メンション用IDは半角英数字と _ で2〜20文字です。';
+  if (String(handle).toLowerCase() === 'all') return 'all は全員通知用なので使えません。';
+  return '';
+}
+
+function apiRegister(invite, studentId, password, displayName, handle) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  studentId = String(studentId || '').trim();
+  handle = String(handle || '').trim().toLowerCase();
+  displayName = String(displayName || '').trim();
+  if (!/^[0-9]{7}$/.test(studentId)) return fail_('生徒IDは7桁の数字で入力してください。');
+  if (!password || String(password).length < 8) return fail_('パスワードは8文字以上にしてください。');
+  const profileError = validateProfile_(displayName, handle);
+  if (profileError) return fail_(profileError);
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const book = getBook_();
+    const users = rows_(book.getSheetByName('users'));
+    if (users.length >= 100) return fail_('参加人数の上限に達しています。');
+    for (let i = 0; i < users.length; i++) {
+      if (String(users[i].studentId) === studentId) return fail_('この生徒IDは登録済みです。ログインしてください。');
+      if (String(users[i].handle).toLowerCase() === handle) return fail_('このメンション用IDは使われています。');
+    }
+    const salt = Utilities.getUuid();
+    const isFirst = users.length === 0;
+    book.getSheetByName('users').appendRow([
+      studentId, displayName, handle, salt, passwordHash_(salt, String(password)),
+      isFirst, false, Date.now(), Date.now()
+    ]);
+    const token = createSession_(book, studentId);
+    return { ok: true, sessionToken: token, studentId: studentId, isAdmin: isFirst };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiLogin(invite, studentId, password) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  studentId = String(studentId || '').trim();
+  const book = getBook_();
+  const user = findUser_(book, studentId);
+  if (!user || passwordHash_(String(user.salt), String(password || '')) !== String(user.passHash)) {
+    return fail_('生徒IDかパスワードが違います。');
+  }
+  if (user.banned === true || user.banned === 'TRUE') return fail_('このアカウントは参加停止中です。');
+  book.getSheetByName('users').getRange(user._row, 9).setValue(Date.now());
+  const token = createSession_(book, studentId);
+  return { ok: true, sessionToken: token, studentId: studentId, isAdmin: publicUser_(user).isAdmin };
+}
+
+function apiLogout(sessionToken) {
+  if (!sessionToken) return { ok: true };
+  const book = getBook_();
+  const sheet = book.getSheetByName('sessions');
+  const hash = sha256_(sessionToken);
+  const sessions = rows_(sheet);
+  for (let i = sessions.length - 1; i >= 0; i--) {
+    if (String(sessions[i].tokenHash) === hash) sheet.deleteRow(sessions[i]._row);
+  }
+  return { ok: true };
+}
+
+function apiState(invite, sessionToken) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me) return fail_('ログインが必要です。');
+  book.getSheetByName('users').getRange(me._row, 9).setValue(Date.now());
+
+  const members = rows_(book.getSheetByName('users'))
+    .filter(function(u) { return !(u.banned === true || u.banned === 'TRUE'); })
+    .map(publicUser_);
+
+  const all = rows_(book.getSheetByName('messages'));
+  const messages = all.slice(-100).map(function(m) {
+    const deleted = m.deleted === true || m.deleted === 'TRUE';
+    return {
+      id: Number(m.id),
+      studentId: String(m.studentId),
+      displayName: String(m.displayName),
+      handle: String(m.handle),
+      body: deleted ? '' : String(m.body),
+      createdAt: Number(m.createdAt),
+      deleted: deleted
+    };
+  });
+
+  const events = rows_(book.getSheetByName('events'))
+    .filter(function(ev) { return !(ev.deleted === true || ev.deleted === 'TRUE'); })
+    .map(function(ev) {
+      return {
+        id: Number(ev.id),
+        date: String(ev.date),
+        startTime: String(ev.startTime || ''),
+        endTime: String(ev.endTime || ''),
+        title: String(ev.title),
+        place: String(ev.place || ''),
+        memo: String(ev.memo || ''),
+        studentId: String(ev.studentId),
+        displayName: String(ev.displayName),
+        createdAt: Number(ev.createdAt)
+      };
+    })
+    .sort(function(a, b) {
+      return (a.date + a.startTime).localeCompare(b.date + b.startTime);
+    });
+
+  return { ok: true, roomName: ROOM_NAME, me: publicUser_(me), members: members, messages: messages, events: events, serverTime: Date.now() };
+}
+
+function apiSend(invite, sessionToken, body) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  body = String(body || '').trim();
+  if (!body) return fail_('メッセージを入力してください。');
+  if (body.length > 1000) return fail_('メッセージは1000文字までです。');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const book = getBook_();
+    const me = authUser_(book, sessionToken);
+    if (!me) return fail_('ログインが必要です。');
+    const sheet = book.getSheetByName('messages');
+    const all = rows_(sheet);
+    const recent = all.filter(function(m) {
+      return String(m.studentId) === String(me.studentId) && Number(m.createdAt) > Date.now() - 60000;
+    });
+    if (recent.length >= 20) return fail_('送信が多すぎます。少し待ってください。');
+    const id = all.length ? Math.max.apply(null, all.map(function(m) { return Number(m.id) || 0; })) + 1 : 1;
+    sheet.appendRow([id, String(me.studentId), String(me.displayName), String(me.handle), body, Date.now(), false]);
+    return { ok: true, id: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiDeleteMessage(invite, sessionToken, messageId) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me) return fail_('ログインが必要です。');
+  const sheet = book.getSheetByName('messages');
+  const all = rows_(sheet);
+  for (let i = 0; i < all.length; i++) {
+    if (Number(all[i].id) === Number(messageId)) {
+      const mine = String(all[i].studentId) === String(me.studentId);
+      if (!mine && !publicUser_(me).isAdmin) return fail_('この投稿は削除できません。');
+      sheet.getRange(all[i]._row, 7).setValue(true);
+      return { ok: true };
+    }
+  }
+  return fail_('投稿が見つかりません。');
+}
+
+function apiUpdateProfile(invite, sessionToken, displayName, handle) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  displayName = String(displayName || '').trim();
+  handle = String(handle || '').trim().toLowerCase();
+  const profileError = validateProfile_(displayName, handle);
+  if (profileError) return fail_(profileError);
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me) return fail_('ログインが必要です。');
+  const users = rows_(book.getSheetByName('users'));
+  for (let i = 0; i < users.length; i++) {
+    if (String(users[i].studentId) !== String(me.studentId) && String(users[i].handle).toLowerCase() === handle) {
+      return fail_('このメンション用IDは使われています。');
+    }
+  }
+  const sheet = book.getSheetByName('users');
+  sheet.getRange(me._row, 2).setValue(displayName);
+  sheet.getRange(me._row, 3).setValue(handle);
+  return { ok: true };
+}
+
+function apiBanMember(invite, sessionToken, targetStudentId) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me || !publicUser_(me).isAdmin) return fail_('管理者だけが使えます。');
+  if (String(targetStudentId) === String(me.studentId)) return fail_('自分は停止できません。');
+  const target = findUser_(book, targetStudentId);
+  if (!target) return fail_('メンバーが見つかりません。');
+  book.getSheetByName('users').getRange(target._row, 7).setValue(true);
+  return { ok: true };
+}
+
+function apiRotateInvite(invite, sessionToken) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me || !publicUser_(me).isAdmin) return fail_('管理者だけが使えます。');
+  const token = (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '');
+  PropertiesService.getScriptProperties().setProperty('INVITE_HASH', sha256_(token));
+  return { ok: true, inviteToken: token };
+}
+
+function apiClaimAdmin(invite, sessionToken, adminToken) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  if (!adminToken || sha256_(String(adminToken).trim()) !== ADMIN_HASH) return fail_('管理者トークンが違います。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me) return fail_('ログインが必要です。');
+  book.getSheetByName('users').getRange(me._row, 6).setValue(true);
+  return { ok: true };
+}
+
+
+function apiAddEvent(invite, sessionToken, date, startTime, endTime, title, place, memo) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  date = String(date || '').trim();
+  startTime = String(startTime || '').trim();
+  endTime = String(endTime || '').trim();
+  title = String(title || '').trim();
+  place = String(place || '').trim();
+  memo = String(memo || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail_('日付を選んでください。');
+  if (!title || title.length > 60) return fail_('予定名は1〜60文字で入力してください。');
+  if (place.length > 60) return fail_('場所は60文字までです。');
+  if (memo.length > 300) return fail_('メモは300文字までです。');
+  if (startTime && !/^\d{2}:\d{2}$/.test(startTime)) return fail_('開始時刻が正しくありません。');
+  if (endTime && !/^\d{2}:\d{2}$/.test(endTime)) return fail_('終了時刻が正しくありません。');
+  if (startTime && endTime && endTime <= startTime) return fail_('終了時刻は開始時刻より後にしてください。');
+
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const book = getBook_();
+    const me = authUser_(book, sessionToken);
+    if (!me) return fail_('ログインが必要です。');
+    const sheet = book.getSheetByName('events');
+    const all = rows_(sheet);
+    const id = all.length ? Math.max.apply(null, all.map(function(ev) { return Number(ev.id) || 0; })) + 1 : 1;
+    sheet.appendRow([id, date, startTime, endTime, title, place, memo, String(me.studentId), String(me.displayName), Date.now(), false]);
+    return { ok: true, id: id };
+  } finally {
+    lock.releaseLock();
+  }
+}
+
+function apiDeleteEvent(invite, sessionToken, eventId) {
+  if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
+  const book = getBook_();
+  const me = authUser_(book, sessionToken);
+  if (!me) return fail_('ログインが必要です。');
+  const sheet = book.getSheetByName('events');
+  const all = rows_(sheet);
+  for (let i = 0; i < all.length; i++) {
+    if (Number(all[i].id) === Number(eventId)) {
+      const mine = String(all[i].studentId) === String(me.studentId);
+      if (!mine && !publicUser_(me).isAdmin) return fail_('この予定は削除できません。');
+      sheet.getRange(all[i]._row, 11).setValue(true);
+      return { ok: true };
+    }
+  }
+  return fail_('予定が見つかりません。');
+}
