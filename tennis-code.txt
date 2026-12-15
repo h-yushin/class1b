@@ -447,13 +447,9 @@ function apiTogglePin(invite, sessionToken, eventId) {
 
 function apiSetAttendance(invite, sessionToken, date, status, note) {
   date = String(date || '').trim();
-  endDate = String(endDate || date).trim();
-  allDay = allDay === true;
   status = String(status || '').trim();
   note = String(note || '').trim();
   if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail_('日付を選んでください。');
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(endDate) || endDate < date) return fail_('終了日は開始日以降にしてください。');
-  if (allDay) { startTime = ''; endTime = ''; }
   if (['出席','欠席','早退','遅刻'].indexOf(status) < 0) return fail_('出欠を選んでください。');
   if (note.length > 300) return fail_('備考は300文字までです。');
   const lock = LockService.getScriptLock();
