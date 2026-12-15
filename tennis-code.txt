@@ -32,7 +32,13 @@ function getBook_() {
       messageSheet.getRange(1, messageSheet.getLastColumn() + 1).setValue(header);
     }
   });
-  ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted','pinned','endDate','allDay']);
+  const eventSheet = ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted','pinned','endDate','allDay']);
+  const eventHeaders = eventSheet.getRange(1, 1, 1, Math.max(eventSheet.getLastColumn(), 1)).getValues()[0];
+  ['endDate','allDay'].forEach(function(header) {
+    if (eventHeaders.indexOf(header) === -1) {
+      eventSheet.getRange(1, eventSheet.getLastColumn() + 1).setValue(header);
+    }
+  });
   ensureSheet_(book, 'attendance', ['date','studentId','displayName','status','note','updatedAt']);
   ensureSheet_(book, 'reactions', ['messageId','studentId','displayName','createdAt']);
   const bannerSheet = ensureSheet_(book, 'banners', ['text','active','sortOrder']);
@@ -198,7 +204,12 @@ function dateString_(value) {
   if (value instanceof Date) {
     return Utilities.formatDate(value, 'Asia/Tokyo', 'yyyy-MM-dd');
   }
-  return String(value || '');
+  const text = String(value || '').trim();
+  const match = text.match(/(\d{4})[-\/](\d{1,2})[-\/](\d{1,2})/);
+  if (match) {
+    return match[1] + '-' + ('0' + match[2]).slice(-2) + '-' + ('0' + match[3]).slice(-2);
+  }
+  return text;
 }
 
 function timeString_(value) {
