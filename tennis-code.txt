@@ -183,6 +183,13 @@ function apiLogout(sessionToken) {
   return { ok: true };
 }
 
+function dateString_(value) {
+  if (value instanceof Date) {
+    return Utilities.formatDate(value, 'Asia/Tokyo', 'yyyy-MM-dd');
+  }
+  return String(value || '');
+}
+
 function apiState(invite, sessionToken) {
   if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
   const book = getBook_();
@@ -213,7 +220,7 @@ function apiState(invite, sessionToken) {
     .map(function(ev) {
       return {
         id: Number(ev.id),
-        date: String(ev.date),
+        date: dateString_(ev.date),
         startTime: String(ev.startTime || ''),
         endTime: String(ev.endTime || ''),
         title: String(ev.title),
@@ -223,7 +230,7 @@ function apiState(invite, sessionToken) {
         displayName: String(ev.displayName),
         createdAt: Number(ev.createdAt),
         pinned: ev.pinned === true || ev.pinned === 'TRUE',
-        endDate: String(ev.endDate || ev.date),
+        endDate: dateString_(ev.endDate || ev.date),
         allDay: ev.allDay === true || ev.allDay === 'TRUE'
       };
     })
@@ -233,7 +240,7 @@ function apiState(invite, sessionToken) {
 
   const attendance = rows_(book.getSheetByName('attendance')).map(function(row) {
     return {
-      date: String(row.date),
+      date: dateString_(row.date),
       studentId: String(row.studentId),
       displayName: String(row.displayName),
       status: String(row.status),
@@ -371,6 +378,9 @@ function apiAddEvent(invite, sessionToken, date, startTime, endTime, title, plac
     const sheet = book.getSheetByName('events');
     const all = rows_(sheet);
     const id = all.length ? Math.max.apply(null, all.map(function(ev) { return Number(ev.id) || 0; })) + 1 : 1;
+    const eventRow = sheet.getLastRow() + 1;
+    sheet.getRange(eventRow, 2).setNumberFormat('@');
+    sheet.getRange(eventRow, 13).setNumberFormat('@');
     sheet.appendRow([id, date, startTime, endTime, title, place, memo, String(me.studentId), String(me.displayName), Date.now(), false, pinned === true, endDate, allDay]);
     return { ok: true, id: id };
   } finally {
@@ -437,11 +447,14 @@ function apiSetAttendance(invite, sessionToken, date, status, note) {
     const sheet = book.getSheetByName('attendance');
     const all = rows_(sheet);
     for (let i = 0; i < all.length; i++) {
-      if (String(all[i].date) === date && String(all[i].studentId) === String(me.studentId)) {
+      if (dateString_(all[i].date) === date && String(all[i].studentId) === String(me.studentId)) {
+        sheet.getRange(all[i]._row, 1).setNumberFormat('@');
         sheet.getRange(all[i]._row, 1, 1, 6).setValues([[date, String(me.studentId), String(me.displayName), status, note, Date.now()]]);
         return { ok: true };
       }
     }
+    const newRow = sheet.getLastRow() + 1;
+    sheet.getRange(newRow, 1).setNumberFormat('@');
     sheet.appendRow([date, String(me.studentId), String(me.displayName), status, note, Date.now()]);
     return { ok: true };
   } finally {
