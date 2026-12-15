@@ -229,7 +229,11 @@
   <section class="calendar-card">
     <h2>予定を追加</h2>
     <form id="eventForm">
-      <label>日付<input id="eventDate" type="date" required></label>
+      <div class="time-row">
+        <label>開始日<input id="eventDate" type="date" required></label>
+        <label>終了日<input id="eventEndDate" type="date" required></label>
+      </div>
+      <label class="pin-check"><input id="eventAllDay" type="checkbox">終日</label>
       <div class="time-row">
         <label>開始<input id="eventStart" type="time"></label>
         <label>終了<input id="eventEnd" type="time"></label>
@@ -666,6 +670,7 @@
       state.calendarCursor = new Date(now.getFullYear(), now.getMonth(), 1);
       state.selectedDate = dateKey(now);
       $('eventDate').value = state.selectedDate;
+      $('eventEndDate').value = state.selectedDate;
     }
     var year = state.calendarCursor.getFullYear();
     var month = state.calendarCursor.getMonth();
@@ -680,7 +685,7 @@
     for (var i = 0; i < 42; i++) {
       var date = new Date(start.getFullYear(), start.getMonth(), start.getDate() + i);
       var key = dateKey(date);
-      var dayEvents = state.events.filter(function(ev) { return ev.date === key; });
+      var dayEvents = state.events.filter(function(ev) { return ev.date <= key && key <= (ev.endDate || ev.date); });
       html += '<button class="day' + (date.getMonth() !== month ? ' other' : '') +
         (key === todayKey ? ' today' : '') + (key === state.selectedDate ? ' selected' : '') +
         '" data-date="' + key + '" type="button"><span class="day-number">' + date.getDate() + '</span>' +
@@ -695,19 +700,20 @@
       button.addEventListener('click', function() {
         state.selectedDate = button.getAttribute('data-date');
         $('eventDate').value = state.selectedDate;
+      $('eventEndDate').value = state.selectedDate;
         renderCalendar();
       });
     });
 
     var selected = state.selectedDate.split('-');
     $('selectedDateTitle').textContent = Number(selected[1]) + '月' + Number(selected[2]) + '日の予定';
-    var events = state.events.filter(function(ev) { return ev.date === state.selectedDate; })
+    var events = state.events.filter(function(ev) { return ev.date <= state.selectedDate && state.selectedDate <= (ev.endDate || ev.date); })
       .sort(function(a, b) { return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
     if (!events.length) {
       $('eventList').innerHTML = '<li class="muted">予定はありません。</li>';
     } else {
       $('eventList').innerHTML = events.map(function(ev) {
-        var time = ev.startTime ? ev.startTime + (ev.endTime ? '〜' + ev.endTime : '') : '時間未定';
+        var time = ev.allDay ? '終日' : (ev.startTime ? ev.startTime + (ev.endTime ? '〜' + ev.endTime : '') : '時間未定');
         var canDelete = state.me && (ev.studentId === state.me.studentId || state.me.isAdmin);
         return '<li class="event-item"><div class="event-main">' +
           '<div class="event-title">' + esc(ev.title) + '</div>' +
@@ -748,11 +754,13 @@
     $('pinnedSection').hidden = !pinned.length;
     $('pinnedList').innerHTML = pinned.map(function(ev) {
       var parts = ev.date.split('-');
-      var time = ev.startTime ? ev.startTime + (ev.endTime ? '〜' + ev.endTime : '') : '時間未定';
+      var time = ev.allDay ? '終日' : (ev.startTime ? ev.startTime + (ev.endTime ? '〜' + ev.endTime : '') : '時間未定');
       var canPin = state.me && (ev.studentId === state.me.studentId || state.me.isAdmin);
       return '<li class="event-item"><div class="event-main">' +
         '<div class="event-title">' + esc(ev.title) + '</div>' +
-        '<div class="event-meta">' + Number(parts[1]) + '月' + Number(parts[2]) + '日・' + esc(time) +
+        '<div class="event-meta">' + Number(parts[1]) + '月' + Number(parts[2]) + '日' +
+        (ev.endDate && ev.endDate !== ev.date ? '〜' + Number(ev.endDate.split('-')[1]) + '月' + Number(ev.endDate.split('-')[2]) + '日' : '') +
+        '・' + esc(time) +
         (ev.place ? '・' + esc(ev.place) : '') + '</div></div>' +
         (canPin ? '<button class="pin-button active" data-pin-event="' + ev.id + '" type="button">固定中</button>' : '') +
         '</li>';
@@ -760,13 +768,24 @@
     bindPinButtons($('pinnedList'));
   }
 
+  $('eventAllDay').addEventListener('change', function() {
+    $('eventStart').disabled = $('eventAllDay').checked;
+    $('eventEnd').disabled = $('eventAllDay').checked;
+  });
+  $('eventDate').addEventListener('change', function() {
+    if (!$('eventEndDate').value || $('eventEndDate').value < $('eventDate').value) {
+      $('eventEndDate').value = $('eventDate').value;
+    }
+  });
+
   $('eventForm').addEventListener('submit', function(event) {
     event.preventDefault();
     $('eventSubmit').disabled = true;
     callApi('apiAddEvent', [
       INVITE, state.sessionToken,
       $('eventDate').value, $('eventStart').value, $('eventEnd').value,
-      $('eventTitle').value.trim(), $('eventPlace').value.trim(), $('eventMemo').value.trim(), $('eventPinned').checked
+      $('eventTitle').value.trim(), $('eventPlace').value.trim(), $('eventMemo').value.trim(), $('eventPinned').checked,
+      $('eventEndDate').value, $('eventAllDay').checked
     ]).then(function(result) {
       if (!result.ok) throw new Error(result.error);
       state.selectedDate = $('eventDate').value;
@@ -776,6 +795,9 @@
       $('eventPlace').value = '';
       $('eventMemo').value = '';
       $('eventPinned').checked = false;
+      $('eventAllDay').checked = false;
+      $('eventStart').disabled = false;
+      $('eventEnd').disabled = false;
       toast('予定を追加しました。');
       return loadState(false);
     }).catch(function(e) {
