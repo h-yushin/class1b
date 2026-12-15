@@ -290,11 +290,6 @@
     <button id="saveProfile" class="primary full" type="button">名前を保存</button>
     <hr>
     <p id="accountText" class="muted"></p>
-    <button id="notificationButton" class="secondary" type="button">通知を許可する</button>
-    <hr>
-    <h3>ホーム画面でログインを保持</h3>
-    <p class="muted">下のリンクをコピーしてSafariで開き、「ホーム画面に追加」すると、次からログインなしで開けます。このリンクは他の人に渡さないでください。</p>
-<button id="copyHomeLink" class="secondary" type="button">ホーム画面用リンクをコピー</button>
     <section id="adminSection" hidden>
       <hr>
       <h3>管理者</h3>
@@ -328,12 +323,12 @@
     <ul class="muted">
       <li>予定の時刻表示を日本標準時の「19:00〜19:30」形式に修正しました。</li>
       <li>出欠送信の不具合を修正しました。</li>
+      <li>ホーム画面ログイン保持を一旦削除しました。</li>
     </ul>
     <h4>v1.1（2026年12月15日）</h4>
     <ul class="muted">
       <li>カレンダーに終日・複数日予定を実装しました。</li>
       <li>カレンダー、チャット、メンション、出欠連絡の通知を実装しました。</li>
-      <li>ホーム画面でログインを保持できるようにしました。</li>
       <li>出欠連絡が保存・反映されない不具合を修正しました。</li>
       <li>送信内容がすぐ画面に反映されるようにしました。</li>
       <li>メッセージに👍リアクションを実装しました。</li>
@@ -1147,23 +1142,6 @@
       toast('保存しました。');
       return loadState(false);
     }).catch(function(e) { toast(e.message); });
-  });
-  $('notificationButton').addEventListener('click', function() {
-    if (!('Notification' in window)) { toast('このブラウザでは通知を使えません。'); return; }
-    Notification.requestPermission().then(function(permission) {
-      toast(permission === 'granted' ? '通知を許可しました。' : '通知は許可されませんでした。');
-    });
-  });
-  $('copyHomeLink').addEventListener('click', function() {
-    var url = 'https://script.google.com/macros/s/AKfycbySMuLZ76spBMQeJSrLvredBThT6tx3uvNeH9Ulurd2ia-FkhlxeEKkoY81APoOmo0vFQ/exec?session=' +
-      encodeURIComponent(state.sessionToken);
-    if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(url).then(function() {
-        toast('ホーム画面用リンクをコピーしました。');
-      }).catch(function() { prompt('このリンクをコピーしてください。', url); });
-    } else {
-      prompt('このリンクをコピーしてください。', url);
-    }
   });
   $('rotateInvite').addEventListener('click', function() {
     if (!confirm('招待リンクを変更しますか？古いリンクでは入れなくなります。')) return;
