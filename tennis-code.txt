@@ -1,11 +1,12 @@
 const ROOM_NAME = '男子テニス部';
 const INVITE_HASH = 'c781d750cf30977db4464837d02cca12872012af688f771f733aebd45a337006';
 const ADMIN_HASH = '11035f61abe8ce3dfa10eb93b785a12bd35c3f10fded5418b89e3187eacb9ee3';
-const SESSION_DAYS = 30;
+const SESSION_DAYS = 365;
 
 function doGet(e) {
   const template = HtmlService.createTemplateFromFile('Index');
   template.invite = (e && e.parameter && e.parameter.invite) || '';
+  template.session = (e && e.parameter && e.parameter.session) || '';
   return template.evaluate()
     .setTitle('男子テニス部')
     .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
@@ -104,6 +105,10 @@ function authUser_(book, sessionToken) {
   const sessions = rows_(book.getSheetByName('sessions'));
   for (let i = 0; i < sessions.length; i++) {
     if (String(sessions[i].tokenHash) === hash && Number(sessions[i].expiresAt) > Date.now()) {
+      if (Number(sessions[i].expiresAt) - Date.now() < 180 * 24 * 60 * 60 * 1000) {
+        book.getSheetByName('sessions').getRange(sessions[i]._row, 3)
+          .setValue(Date.now() + SESSION_DAYS * 24 * 60 * 60 * 1000);
+      }
       const user = findUser_(book, sessions[i].studentId);
       if (user && !(user.banned === true || user.banned === 'TRUE')) return user;
       return null;

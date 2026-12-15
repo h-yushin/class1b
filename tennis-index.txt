@@ -281,6 +281,10 @@
     <hr>
     <p id="accountText" class="muted"></p>
     <button id="notificationButton" class="secondary" type="button">通知を許可する</button>
+    <hr>
+    <h3>ホーム画面でログインを保持</h3>
+    <p class="muted">下のリンクをコピーしてSafariで開き、「ホーム画面に追加」すると、次からログインなしで開けます。このリンクは他の人に渡さないでください。</p>
+    <button id="copyHomeLink" class="secondary" type="button">ホーム画面用リンクをコピー</button>
     <section id="adminSection" hidden>
       <hr>
       <h3>管理者</h3>
@@ -300,6 +304,7 @@
 
 <script>
   var INVITE = '<?= invite ?>';
+  var URL_SESSION = '<?= session ?>';
   var state = {
     mode: 'login',
     sessionToken: '',
@@ -320,7 +325,25 @@
     lastMessageId: 0,
     firstLoad: true
   };
-  try { state.sessionToken = localStorage.getItem('tennis-session') || ''; } catch (e) {}
+  function readCookieSession() {
+    var match = document.cookie.match(/(?:^|; )tennis-session=([^;]*)/);
+    return match ? decodeURIComponent(match[1]) : '';
+  }
+  function saveSession(token) {
+    try { localStorage.setItem('tennis-session', token); } catch (e) {}
+    try {
+      document.cookie = 'tennis-session=' + encodeURIComponent(token) +
+        '; max-age=' + (365 * 24 * 60 * 60) + '; path=/; SameSite=Lax';
+    } catch (e) {}
+  }
+  function clearSession() {
+    clearSession();
+    try { document.cookie = 'tennis-session=; max-age=0; path=/; SameSite=Lax'; } catch (e) {}
+  }
+  try { state.sessionToken = URL_SESSION || localStorage.getItem('tennis-session') || readCookieSession(); } catch (e) {
+    state.sessionToken = URL_SESSION || '';
+  }
+  if (state.sessionToken) saveSession(state.sessionToken);
 
   function $(id) { return document.getElementById(id); }
   function esc(text) {
@@ -380,7 +403,7 @@
     promise.then(function(result) {
       if (!result.ok) throw new Error(result.error);
       state.sessionToken = result.sessionToken;
-      try { localStorage.setItem('tennis-session', state.sessionToken); } catch (e) {}
+      saveSession(state.sessionToken);
       return loadState(true);
     }).catch(function(error) {
       showError(error.message || 'ログインできませんでした。');
@@ -934,7 +957,7 @@
     var token = state.sessionToken;
     state.sessionToken = '';
     state.me = null;
-    try { localStorage.removeItem('tennis-session'); } catch (e) {}
+    clearSession();
     showSetup();
     if (token) callApi('apiLogout', [token]).catch(function() {});
   }
@@ -965,6 +988,17 @@
       toast(permission === 'granted' ? '通知を許可しました。' : '通知は許可されませんでした。');
     });
   });
+  $('copyHomeLink').addEventListener('click', function() {
+    var url = 'https://script.google.com/macros/s/AKfycbySMuLZ76spBMQeJSrLvredBThT6tx3uvNeH9Ulurd2ia-FkhlxeEKkoY81APoOmo0vFQ/exec?session=' +
+      encodeURIComponent(state.sessionToken);
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(url).then(function() {
+        toast('ホーム画面用リンクをコピーしました。');
+      }).catch(function() { prompt('このリンクをコピーしてください。', url); });
+    } else {
+      prompt('このリンクをコピーしてください。', url);
+    }
+  });
   $('rotateInvite').addEventListener('click', function() {
     if (!confirm('招待リンクを変更しますか？古いリンクでは入れなくなります。')) return;
     callApi('apiRotateInvite', [INVITE, state.sessionToken]).then(function(result) {
@@ -986,7 +1020,7 @@
   if (state.sessionToken) {
     loadState(true).catch(function() {
       state.sessionToken = '';
-      try { localStorage.removeItem('tennis-session'); } catch (e) {}
+      clearSession();
       showSetup();
     });
   } else {
