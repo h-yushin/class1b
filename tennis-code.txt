@@ -195,6 +195,15 @@ function dateString_(value) {
   return String(value || '');
 }
 
+function timeString_(value) {
+  if (value instanceof Date) {
+    return Utilities.formatDate(value, 'Asia/Tokyo', 'HH:mm');
+  }
+  const match = String(value || '').match(/(\d{1,2}):(\d{2})/);
+  if (!match) return '';
+  return ('0' + match[1]).slice(-2) + ':' + match[2];
+}
+
 function apiState(invite, sessionToken) {
   if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
   const book = getBook_();
@@ -226,8 +235,8 @@ function apiState(invite, sessionToken) {
       return {
         id: Number(ev.id),
         date: dateString_(ev.date),
-        startTime: String(ev.startTime || ''),
-        endTime: String(ev.endTime || ''),
+        startTime: timeString_(ev.startTime),
+        endTime: timeString_(ev.endTime),
         title: String(ev.title),
         place: String(ev.place || ''),
         memo: String(ev.memo || ''),
@@ -397,7 +406,7 @@ function apiAddEvent(invite, sessionToken, date, startTime, endTime, title, plac
     const all = rows_(sheet);
     const id = all.length ? Math.max.apply(null, all.map(function(ev) { return Number(ev.id) || 0; })) + 1 : 1;
     const eventRow = sheet.getLastRow() + 1;
-    sheet.getRange(eventRow, 2).setNumberFormat('@');
+    sheet.getRange(eventRow, 2, 1, 3).setNumberFormat('@');
     sheet.getRange(eventRow, 13).setNumberFormat('@');
     sheet.appendRow([id, date, startTime, endTime, title, place, memo, String(me.studentId), String(me.displayName), Date.now(), false, pinned === true, endDate, allDay]);
     return { ok: true, id: id };

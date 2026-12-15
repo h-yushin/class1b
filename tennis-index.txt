@@ -320,10 +320,15 @@
       <div class="brand-mark" style="margin:0 auto 10px">T</div>
       <div style="font-size:22px;font-weight:900">男子テニス部</div>
       <p class="muted">チャット・カレンダー・出欠確認</p>
-      <p><strong>v1.1</strong></p>
+      <p><strong>v1.2</strong></p>
     </div>
     <hr>
     <h3>アップデート情報</h3>
+    <h4>v1.2（2026年12月15日）</h4>
+    <ul class="muted">
+      <li>予定の時刻表示を日本標準時の「19:00〜19:30」形式に修正しました。</li>
+      <li>出欠送信の不具合を修正しました。</li>
+    </ul>
     <h4>v1.1（2026年12月15日）</h4>
     <ul class="muted">
       <li>カレンダーに終日・複数日予定を実装しました。</li>
