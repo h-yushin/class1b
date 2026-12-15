@@ -335,7 +335,7 @@
     </ul>
     <hr>
     <h3>クレジット</h3>
-    <p class="muted">企画・管理：悠真<br>開発：悠真とMuse<br>男子テニス部の連絡を、もっと分かりやすく。</p>
+    <p class="muted">© 2026 Yushin HADA</p>
   </div>
 </dialog>
 
