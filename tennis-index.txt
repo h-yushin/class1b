@@ -821,7 +821,7 @@
   $('fileButton').addEventListener('click', function() { $('fileInput').click(); });
   $('fileInput').addEventListener('change', function() {
     selectedFile = $('fileInput').files[0] || null;
-    if (selectedFile && selectedFile.size > 10 * 1024 * 1024) {
+    if (selectedFile && selectedFile.size > 5 * 1024 * 1024) {
       selectedFile = null;
       $('fileInput').value = '';
       $('selectedFile').textContent = '';
@@ -834,7 +834,7 @@
     event.preventDefault();
     var body = input.value.trim();
     if (!body && !selectedFile) return;
-    if (selectedFile && selectedFile.size > 10 * 1024 * 1024) {
+    if (selectedFile && selectedFile.size > 5 * 1024 * 1024) {
       toast('ファイルが大きいため送信できません。ロイロノートを使用してください。');
       return;
     }

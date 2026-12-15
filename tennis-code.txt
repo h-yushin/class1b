@@ -303,7 +303,7 @@ function apiSend(invite, sessionToken, body, file) {
   if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
   body = String(body || '').trim();
   if (!body && !file) return fail_('メッセージを入力してください。');
-  if (file && Number(file.size || 0) > 10 * 1024 * 1024) {
+  if (file && Number(file.size || 0) > 5 * 1024 * 1024) {
     return fail_('ファイルが大きいため送信できません。ロイロノートを使用してください。');
   }
   if (body.length > 1000) return fail_('メッセージは1000文字までです。');
