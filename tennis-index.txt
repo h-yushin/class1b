@@ -147,6 +147,7 @@
   <div class="actions">
     <button id="membersToggle" class="ghost mobile-only" type="button" hidden>メンバー</button>
     <button id="settingsOpen" class="ghost" type="button" hidden>設定</button>
+    <button id="infoOpen" class="ghost" type="button" hidden>情報</button>
     <button id="logoutTop" class="ghost" type="button" hidden>ログアウト</button>
   </div>
 </header>
@@ -294,17 +295,6 @@
     <h3>ホーム画面でログインを保持</h3>
     <p class="muted">下のリンクをコピーしてSafariで開き、「ホーム画面に追加」すると、次からログインなしで開けます。このリンクは他の人に渡さないでください。</p>
 <button id="copyHomeLink" class="secondary" type="button">ホーム画面用リンクをコピー</button>
-    <hr>
-    <h3>v1.1</h3>
-    <ul class="muted">
-      <li>カレンダーに終日・複数日予定を実装しました。</li>
-      <li>カレンダー、チャット、メンション、出欠連絡の通知を実装しました。</li>
-      <li>ホーム画面でログインを保持できるようにしました。</li>
-      <li>出欠連絡が保存・反映されない不具合を修正しました。</li>
-      <li>送信内容がすぐ画面に反映されるようにしました。</li>
-      <li>メッセージに👍リアクションを実装しました。</li>
-      <li>固定メッセージのバナーを実装しました。</li>
-    </ul>
     <section id="adminSection" hidden>
       <hr>
       <h3>管理者</h3>
@@ -317,6 +307,35 @@
       <label>管理者トークン<input id="claimToken" autocomplete="off"></label>
       <button id="claimAdmin" class="secondary" type="button">管理者になる</button>
     </section>
+  </div>
+</dialog>
+
+<dialog id="infoDialog">
+  <div class="dialog-card">
+    <div class="dialog-head">
+      <h2>情報</h2>
+      <button id="infoClose" class="icon" type="button" aria-label="閉じる">×</button>
+    </div>
+    <div style="text-align:center;padding:8px 0 4px">
+      <div class="brand-mark" style="margin:0 auto 10px">T</div>
+      <div style="font-size:22px;font-weight:900">男子テニス部</div>
+      <p class="muted">チャット・カレンダー・出欠確認</p>
+      <p><strong>v1.1</strong></p>
+    </div>
+    <hr>
+    <h3>アップデート情報</h3>
+    <ul class="muted">
+      <li>カレンダーに終日・複数日予定を実装しました。</li>
+      <li>カレンダー、チャット、メンション、出欠連絡の通知を実装しました。</li>
+      <li>ホーム画面でログインを保持できるようにしました。</li>
+      <li>出欠連絡が保存・反映されない不具合を修正しました。</li>
+      <li>送信内容がすぐ画面に反映されるようにしました。</li>
+      <li>メッセージに👍リアクションを実装しました。</li>
+      <li>固定メッセージのバナーを実装しました。</li>
+    </ul>
+    <hr>
+    <h3>クレジット</h3>
+    <p class="muted">企画・管理：悠真<br>開発：悠真とMuse<br>男子テニス部の連絡を、もっと分かりやすく。</p>
   </div>
 </dialog>
 
@@ -494,6 +513,7 @@
     setActiveTab(state.activeTab);
     $('membersToggle').hidden = false;
     $('settingsOpen').hidden = false;
+    $('infoOpen').hidden = false;
     $('logoutTop').hidden = false;
     if (!state.pollTimer) {
       state.pollTimer = setInterval(function() {
@@ -512,6 +532,7 @@
     $('pinnedBanner').hidden = true;
     $('membersToggle').hidden = true;
     $('settingsOpen').hidden = true;
+    $('infoOpen').hidden = true;
     $('logoutTop').hidden = true;
     $('status').textContent = 'ログインしてください';
     if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
@@ -1095,6 +1116,8 @@
     if (token) callApi('apiLogout', [token]).catch(function() {});
   }
   $('logoutTop').addEventListener('click', logout);
+  $('infoOpen').addEventListener('click', function() { $('infoDialog').showModal(); });
+  $('infoClose').addEventListener('click', function() { $('infoDialog').close(); });
   $('membersToggle').addEventListener('click', function() { $('membersPanel').classList.toggle('open'); });
 
 
