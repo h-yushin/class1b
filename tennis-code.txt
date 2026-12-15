@@ -29,8 +29,12 @@ function getBook_() {
   ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted','pinned','endDate','allDay']);
   ensureSheet_(book, 'attendance', ['date','studentId','displayName','status','note','updatedAt']);
   ensureSheet_(book, 'reactions', ['messageId','studentId','displayName','createdAt']);
+  const bannerSheet = ensureSheet_(book, 'banners', ['text','active','sortOrder']);
+  if (bannerSheet.getLastRow() < 2) {
+    bannerSheet.appendRow(['出欠確認は毎日行ってください', true, 1]);
+  }
   const first = book.getSheets()[0];
-  if (first && ['users','sessions','messages','events','attendance','reactions'].indexOf(first.getName()) === -1 && first.getLastRow() === 0) {
+  if (first && ['users','sessions','messages','events','attendance','reactions','banners'].indexOf(first.getName()) === -1 && first.getLastRow() === 0) {
     book.deleteSheet(first);
   }
   return book;
@@ -257,7 +261,12 @@ function apiState(invite, sessionToken) {
       createdAt: Number(row.createdAt)
     };
   });
-  return { ok: true, roomName: ROOM_NAME, me: publicUser_(me), members: members, messages: messages, events: events, attendance: attendance, reactions: reactions, serverTime: Date.now() };
+  const banners = rows_(book.getSheetByName('banners'))
+    .filter(function(row) { return row.active === true || row.active === 'TRUE' || row.active === ''; })
+    .sort(function(a, b) { return Number(a.sortOrder || 0) - Number(b.sortOrder || 0); })
+    .map(function(row) { return String(row.text || ''); })
+    .filter(function(text) { return text; });
+  return { ok: true, roomName: ROOM_NAME, me: publicUser_(me), members: members, messages: messages, events: events, attendance: attendance, reactions: reactions, banners: banners, serverTime: Date.now() };
 }
 
 function apiSend(invite, sessionToken, body) {

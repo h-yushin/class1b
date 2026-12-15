@@ -118,7 +118,7 @@
   .reaction-button { margin-top: 6px; border: 1px solid #d7e8db; background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
   .reaction-button.active { background: #dcfce7; border-color: #16a34a; font-weight: 800; }
   .pinned-banner { max-width: 1100px; margin: 10px auto 0; padding: 0 14px; }
-  .pinned-banner-inner { background: #14532d; color: #fff; border-radius: 12px; padding: 10px 14px; font-weight: 800; text-align: center; }
+  .pinned-banner-inner { background: #14532d; color: #fff; border-radius: 12px; padding: 10px 14px; font-weight: 800; text-align: center; margin-bottom: 8px; }
   @media (max-width: 720px) { .day { min-height: 58px; padding: 4px; } .day-event { font-size: 10px; } }
   @media (max-width: 720px) {
     .chat-layout { grid-template-columns: 1fr; }
@@ -154,7 +154,7 @@
   <button id="calendarTab" class="main-tab" type="button">カレンダー</button>
   <button id="attendanceTab" class="main-tab" type="button">出欠確認</button>
 </nav>
-<div id="pinnedBanner" class="pinned-banner" hidden><div class="pinned-banner-inner">固定メッセージ：出欠確認は毎日行ってください</div></div>
+<div id="pinnedBanner" class="pinned-banner" hidden></div>
 
 <main id="setupView" class="setup-wrap">
   <section class="card">
@@ -330,6 +330,7 @@
     events: [],
     attendance: [],
     reactions: [],
+    banners: ['出欠確認は毎日行ってください'],
     attendanceDate: '',
     attendanceStatus: '',
     lastAttendanceUpdatedAt: 0,
@@ -441,6 +442,8 @@
       state.events = result.events || [];
       state.attendance = result.attendance || [];
       state.reactions = result.reactions || [];
+      state.banners = result.banners || [];
+      renderBanners();
       $('roomTitle').textContent = result.roomName;
       $('status').textContent = '接続中・自動更新';
       renderMembers();
@@ -462,6 +465,14 @@
     });
   }
 
+  function renderBanners() {
+    var banner = $('pinnedBanner');
+    if (!state.banners.length) { banner.hidden = true; banner.innerHTML = ''; return; }
+    banner.innerHTML = state.banners.map(function(text) {
+      return '<div class="pinned-banner-inner">' + esc(text) + '</div>';
+    }).join('');
+    if (!$('mainTabs').hidden) banner.hidden = false;
+  }
   function showChat() {
     $('setupView').hidden = true;
     $('mainTabs').hidden = false;
