@@ -117,6 +117,8 @@
   .attendance-summary { color: #475569; font-weight: 700; line-height: 1.7; }
   .reaction-button { margin-top: 6px; border: 1px solid #d7e8db; background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
   .reaction-button.active { background: #dcfce7; border-color: #16a34a; font-weight: 800; }
+  .pinned-banner { max-width: 1100px; margin: 10px auto 0; padding: 0 14px; }
+  .pinned-banner-inner { background: #14532d; color: #fff; border-radius: 12px; padding: 10px 14px; font-weight: 800; text-align: center; }
   @media (max-width: 720px) { .day { min-height: 58px; padding: 4px; } .day-event { font-size: 10px; } }
   @media (max-width: 720px) {
     .chat-layout { grid-template-columns: 1fr; }
@@ -152,6 +154,7 @@
   <button id="calendarTab" class="main-tab" type="button">カレンダー</button>
   <button id="attendanceTab" class="main-tab" type="button">出欠確認</button>
 </nav>
+<div id="pinnedBanner" class="pinned-banner" hidden><div class="pinned-banner-inner">固定メッセージ：出欠確認は毎日行ってください</div></div>
 
 <main id="setupView" class="setup-wrap">
   <section class="card">
@@ -296,6 +299,7 @@
       <li>出欠連絡が保存・反映されない不具合を修正しました。</li>
       <li>送信内容がすぐ画面に反映されるようにしました。</li>
       <li>メッセージに👍リアクションを実装しました。</li>
+      <li>固定メッセージのバナーを実装しました。</li>
     </ul>
     <section id="adminSection" hidden>
       <hr>
@@ -461,6 +465,7 @@
   function showChat() {
     $('setupView').hidden = true;
     $('mainTabs').hidden = false;
+    $('pinnedBanner').hidden = false;
     setActiveTab(state.activeTab);
     $('membersToggle').hidden = false;
     $('settingsOpen').hidden = false;
@@ -479,6 +484,7 @@
     $('calendarView').hidden = true;
     $('attendanceView').hidden = true;
     $('mainTabs').hidden = true;
+    $('pinnedBanner').hidden = true;
     $('membersToggle').hidden = true;
     $('settingsOpen').hidden = true;
     $('logoutTop').hidden = true;
