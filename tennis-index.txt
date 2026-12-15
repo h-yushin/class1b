@@ -292,6 +292,7 @@
       <li>カレンダー、チャット、メンション、出欠連絡の通知を実装しました。</li>
       <li>ホーム画面でログインを保持できるようにしました。</li>
       <li>出欠連絡が保存・反映されない不具合を修正しました。</li>
+      <li>送信内容がすぐ画面に反映されるようにしました。</li>
     </ul>
     <section id="adminSection" hidden>
       <hr>
@@ -707,6 +708,18 @@
     var body = input.value.trim();
     if (!body) return;
     $('sendButton').disabled = true;
+    var tempMessage = {
+      id: state.lastMessageId + 0.5,
+      studentId: state.me.studentId,
+      displayName: state.me.displayName,
+      handle: state.me.handle,
+      body: body,
+      createdAt: Date.now(),
+      deleted: false
+    };
+    state.messages.push(tempMessage);
+    renderMessages();
+    scrollMessages();
     callApi('apiSend', [INVITE, state.sessionToken, body]).then(function(result) {
       if (!result.ok) throw new Error(result.error);
       input.value = '';
@@ -716,6 +729,8 @@
     }).then(function() {
       scrollMessages();
     }).catch(function(e) {
+      state.messages = state.messages.filter(function(message) { return message !== tempMessage; });
+      renderMessages();
       toast(e.message || '送信できませんでした。');
     }).finally(function() {
       $('sendButton').disabled = false;
@@ -871,6 +886,24 @@
   $('eventForm').addEventListener('submit', function(event) {
     event.preventDefault();
     $('eventSubmit').disabled = true;
+    var tempEvent = {
+      id: -Date.now(),
+      date: $('eventDate').value,
+      endDate: $('eventEndDate').value,
+      allDay: $('eventAllDay').checked,
+      startTime: $('eventAllDay').checked ? '' : $('eventStart').value,
+      endTime: $('eventAllDay').checked ? '' : $('eventEnd').value,
+      title: $('eventTitle').value.trim(),
+      place: $('eventPlace').value.trim(),
+      memo: $('eventMemo').value.trim(),
+      pinned: $('eventPinned').checked,
+      studentId: state.me.studentId,
+      displayName: state.me.displayName,
+      createdAt: Date.now()
+    };
+    state.events.push(tempEvent);
+    state.selectedDate = tempEvent.date;
+    renderCalendar();
     callApi('apiAddEvent', [
       INVITE, state.sessionToken,
       $('eventDate').value, $('eventStart').value, $('eventEnd').value,
@@ -891,6 +924,8 @@
       toast('予定を追加しました。');
       return loadState(false);
     }).catch(function(e) {
+      state.events = state.events.filter(function(ev) { return ev !== tempEvent; });
+      renderCalendar();
       toast(e.message || '予定を追加できませんでした。');
     }).finally(function() {
       $('eventSubmit').disabled = false;
@@ -949,13 +984,33 @@
   $('attendanceSubmit').addEventListener('click', function() {
     if (!state.attendanceStatus) { toast('出席・欠席・早退・遅刻を選んでください。'); return; }
     $('attendanceSubmit').disabled = true;
-    callApi('apiSetAttendance', [INVITE, state.sessionToken, state.attendanceDate, state.attendanceStatus, $('attendanceNote').value.trim()])
+    var attendanceNote = $('attendanceNote').value.trim();
+    var existingAttendance = state.attendance.filter(function(row) {
+      return row.date === state.attendanceDate && row.studentId === state.me.studentId;
+    })[0];
+    if (existingAttendance) {
+      existingAttendance.status = state.attendanceStatus;
+      existingAttendance.note = attendanceNote;
+      existingAttendance.updatedAt = Date.now();
+    } else {
+      state.attendance.push({
+        date: state.attendanceDate,
+        studentId: state.me.studentId,
+        displayName: state.me.displayName,
+        status: state.attendanceStatus,
+        note: attendanceNote,
+        updatedAt: Date.now()
+      });
+    }
+    renderAttendance();
+    callApi('apiSetAttendance', [INVITE, state.sessionToken, state.attendanceDate, state.attendanceStatus, attendanceNote])
       .then(function(result) {
         if (!result.ok) throw new Error(result.error);
         toast('出欠を送信しました。');
         return loadState(false);
       }).catch(function(e) {
         toast(e.message || '送信できませんでした。');
+        loadState(false).catch(function() {});
       }).finally(function() {
         $('attendanceSubmit').disabled = false;
       });
