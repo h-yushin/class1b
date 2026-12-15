@@ -115,6 +115,10 @@
   .status-badge[data-status="早退"] { background: #fef3c7; color: #b45309; }
   .status-badge[data-status="遅刻"] { background: #dbeafe; color: #1d4ed8; }
   .attendance-summary { color: #475569; font-weight: 700; line-height: 1.7; }
+  .file-attachment { display: block; margin-top: 8px; }
+  .file-attachment img { max-width: min(320px, 100%); border-radius: 12px; display: block; }
+  .file-link { display: inline-block; background: #f0fdf4; border: 1px solid #bbf7d0; border-radius: 10px; padding: 8px 12px; color: #14532d; font-weight: 700; text-decoration: none; }
+  .selected-file { padding: 0 14px; color: #475569; font-size: 13px; }
   .reaction-button { margin-top: 6px; border: 1px solid #d7e8db; background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
   .reaction-button.active { background: #dcfce7; border-color: #16a34a; font-weight: 800; }
   .pinned-banner { max-width: 1100px; margin: 10px auto 0; padding: 0 14px; }
@@ -211,8 +215,11 @@
         <div id="mentionMenu" class="mention-menu" hidden></div>
         <textarea id="messageInput" rows="1" maxlength="1000" placeholder="メッセージを入力（@でメンション）"></textarea>
       </div>
+      <input id="fileInput" type="file" hidden>
+      <button id="fileButton" class="ghost" type="button" aria-label="ファイルを添付">📎</button>
       <button id="sendButton" class="primary" type="submit">送信</button>
     </form>
+    <p id="selectedFile" class="selected-file"></p>
     <p class="help">Enterで送信、Shift + Enterで改行</p>
   </section>
 </main>
@@ -324,6 +331,7 @@
       <li>予定の時刻表示を日本標準時の「19:00〜19:30」形式に修正しました。</li>
       <li>出欠送信の不具合を修正しました。</li>
       <li>ホーム画面ログイン保持を一旦削除しました。</li>
+      <li>写真・PDFなどのファイル送信を実装しました。</li>
     </ul>
     <h4>v1.1（2026年12月15日）</h4>
     <ul class="muted">
@@ -583,6 +591,15 @@
   function formatBody(body) {
     return esc(body).replace(/@([A-Za-z0-9_]{2,20})/g, '<span class="mention">@$1</span>');
   }
+  function fileAttachment(message) {
+    if (!message.fileId) return '';
+    var url = 'https://drive.google.com/file/d/' + encodeURIComponent(message.fileId) + '/view';
+    if (message.mimeType && message.mimeType.indexOf('image/') === 0) {
+      return '<a class="file-attachment" href="' + url + '" target="_blank" rel="noopener"><img src="https://drive.google.com/thumbnail?id=' +
+        encodeURIComponent(message.fileId) + '&sz=w800" alt="' + esc(message.fileName) + '"></a>';
+    }
+    return '<a class="file-attachment file-link" href="' + url + '" target="_blank" rel="noopener">📎 ' + esc(message.fileName) + '</a>';
+  }
   function reactionButton(message) {
     var reactions = state.reactions.filter(function(row) { return row.messageId === message.id; });
     var mine = state.me && reactions.some(function(row) { return row.studentId === state.me.studentId; });
@@ -606,7 +623,7 @@
         '<div class="msg-main"><div class="msg-head"><span class="msg-name">' + esc(message.displayName) + '</span>' +
         '<span class="msg-meta">@' + esc(message.handle) + '・' + esc(time) + '</span></div>' +
         '<div class="msg-body">' + (message.deleted ? '<span class="muted">削除された投稿</span>' : formatBody(message.body)) + '</div>' +
-        (message.deleted ? '' : reactionButton(message)) + '</div>' +
+        (message.deleted ? '' : fileAttachment(message) + reactionButton(message)) + '</div>' +
         (canDelete ? '<button class="delete" data-delete="' + message.id + '" type="button" aria-label="削除">×</button>' : '') +
         '</article>';
     }).join('');
@@ -799,26 +816,62 @@
     }
   });
 
+  var selectedFile = null;
+  $('fileButton').addEventListener('click', function() { $('fileInput').click(); });
+  $('fileInput').addEventListener('change', function() {
+    selectedFile = $('fileInput').files[0] || null;
+    if (selectedFile && selectedFile.size > 10 * 1024 * 1024) {
+      selectedFile = null;
+      $('fileInput').value = '';
+      $('selectedFile').textContent = '';
+      toast('ファイルが大きいため送信できません。ロイロノートを使用してください。');
+      return;
+    }
+    $('selectedFile').textContent = selectedFile ? '添付：' + selectedFile.name : '';
+  });
   $('composer').addEventListener('submit', function(event) {
     event.preventDefault();
     var body = input.value.trim();
-    if (!body) return;
+    if (!body && !selectedFile) return;
+    if (selectedFile && selectedFile.size > 10 * 1024 * 1024) {
+      toast('ファイルが大きいため送信できません。ロイロノートを使用してください。');
+      return;
+    }
     $('sendButton').disabled = true;
     var tempMessage = {
       id: state.lastMessageId + 0.5,
       studentId: state.me.studentId,
       displayName: state.me.displayName,
       handle: state.me.handle,
-      body: body,
+      body: body || ('📎 ' + (selectedFile ? selectedFile.name : '')),
       createdAt: Date.now(),
       deleted: false
     };
     state.messages.push(tempMessage);
     renderMessages();
     scrollMessages();
-    callApi('apiSend', [INVITE, state.sessionToken, body]).then(function(result) {
+    var fileToSend = selectedFile;
+    var readFile = fileToSend ? new Promise(function(resolve, reject) {
+      var reader = new FileReader();
+      reader.onload = function() {
+        resolve({
+          name: fileToSend.name,
+          mimeType: fileToSend.type || 'application/octet-stream',
+          size: fileToSend.size,
+          dataBase64: String(reader.result).split(',')[1] || ''
+        });
+      };
+      reader.onerror = reject;
+      reader.readAsDataURL(fileToSend);
+    }) : Promise.resolve(null);
+    readFile.then(function(fileData) {
+      return callApi('apiSend', [INVITE, state.sessionToken, body, fileData]);
+    }).then(function(result) {
       if (!result.ok) throw new Error(result.error);
       input.value = '';
+      selectedFile = null;
+      $('fileInput').value = '';
+      $('selectedFile').textContent = '';
       input.style.height = 'auto';
       hideMentionMenu();
       return loadState(false);

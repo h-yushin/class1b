@@ -25,7 +25,13 @@ function getBook_() {
   }
   ensureSheet_(book, 'users', ['studentId','displayName','handle','salt','passHash','isAdmin','banned','createdAt','lastSeen']);
   ensureSheet_(book, 'sessions', ['tokenHash','studentId','expiresAt']);
-  ensureSheet_(book, 'messages', ['id','studentId','displayName','handle','body','createdAt','deleted']);
+  const messageSheet = ensureSheet_(book, 'messages', ['id','studentId','displayName','handle','body','createdAt','deleted','fileId','fileName','mimeType','fileSize']);
+  const messageHeaders = messageSheet.getRange(1, 1, 1, Math.max(messageSheet.getLastColumn(), 1)).getValues()[0];
+  ['fileId','fileName','mimeType','fileSize'].forEach(function(header) {
+    if (messageHeaders.indexOf(header) === -1) {
+      messageSheet.getRange(1, messageSheet.getLastColumn() + 1).setValue(header);
+    }
+  });
   ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted','pinned','endDate','allDay']);
   ensureSheet_(book, 'attendance', ['date','studentId','displayName','status','note','updatedAt']);
   ensureSheet_(book, 'reactions', ['messageId','studentId','displayName','createdAt']);
@@ -225,7 +231,11 @@ function apiState(invite, sessionToken) {
       handle: String(m.handle),
       body: deleted ? '' : String(m.body),
       createdAt: Number(m.createdAt),
-      deleted: deleted
+      deleted: deleted,
+      fileId: deleted ? '' : String(m.fileId || ''),
+      fileName: deleted ? '' : String(m.fileName || ''),
+      mimeType: deleted ? '' : String(m.mimeType || ''),
+      fileSize: deleted ? 0 : Number(m.fileSize || 0)
     };
   });
 
@@ -278,10 +288,13 @@ function apiState(invite, sessionToken) {
   return { ok: true, roomName: ROOM_NAME, me: publicUser_(me), members: members, messages: messages, events: events, attendance: attendance, reactions: reactions, banners: banners, serverTime: Date.now() };
 }
 
-function apiSend(invite, sessionToken, body) {
+function apiSend(invite, sessionToken, body, file) {
   if (!inviteOk_(invite)) return fail_('招待リンクが正しくありません。');
   body = String(body || '').trim();
-  if (!body) return fail_('メッセージを入力してください。');
+  if (!body && !file) return fail_('メッセージを入力してください。');
+  if (file && Number(file.size || 0) > 10 * 1024 * 1024) {
+    return fail_('ファイルが大きいため送信できません。ロイロノートを使用してください。');
+  }
   if (body.length > 1000) return fail_('メッセージは1000文字までです。');
 
   const lock = LockService.getScriptLock();
@@ -297,7 +310,30 @@ function apiSend(invite, sessionToken, body) {
     });
     if (recent.length >= 20) return fail_('送信が多すぎます。少し待ってください。');
     const id = all.length ? Math.max.apply(null, all.map(function(m) { return Number(m.id) || 0; })) + 1 : 1;
-    sheet.appendRow([id, String(me.studentId), String(me.displayName), String(me.handle), body, Date.now(), false]);
+    let fileId = '';
+    let fileName = '';
+    let mimeType = '';
+    let fileSize = 0;
+    if (file && file.dataBase64) {
+      const props = PropertiesService.getScriptProperties();
+      let folder;
+      const folderId = props.getProperty('FILE_FOLDER_ID');
+      if (folderId) {
+        try { folder = DriveApp.getFolderById(folderId); } catch (e) { folder = null; }
+      }
+      if (!folder) {
+        folder = DriveApp.createFolder('男子テニス部ファイル');
+        props.setProperty('FILE_FOLDER_ID', folder.getId());
+      }
+      fileName = String(file.name || 'ファイル').slice(0, 200);
+      mimeType = String(file.mimeType || 'application/octet-stream');
+      fileSize = Number(file.size || 0);
+      const blob = Utilities.newBlob(Utilities.base64Decode(file.dataBase64), mimeType, fileName);
+      const driveFile = folder.createFile(blob);
+      driveFile.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW);
+      fileId = driveFile.getId();
+    }
+    sheet.appendRow([id, String(me.studentId), String(me.displayName), String(me.handle), body, Date.now(), false, fileId, fileName, mimeType, fileSize]);
     return { ok: true, id: id };
   } finally {
     lock.releaseLock();
