@@ -115,6 +115,8 @@
   .status-badge[data-status="早退"] { background: #fef3c7; color: #b45309; }
   .status-badge[data-status="遅刻"] { background: #dbeafe; color: #1d4ed8; }
   .attendance-summary { color: #475569; font-weight: 700; line-height: 1.7; }
+  .reaction-button { margin-top: 6px; border: 1px solid #d7e8db; background: #fff; border-radius: 999px; padding: 4px 10px; cursor: pointer; font-size: 14px; }
+  .reaction-button.active { background: #dcfce7; border-color: #16a34a; font-weight: 800; }
   @media (max-width: 720px) { .day { min-height: 58px; padding: 4px; } .day-event { font-size: 10px; } }
   @media (max-width: 720px) {
     .chat-layout { grid-template-columns: 1fr; }
@@ -293,6 +295,7 @@
       <li>ホーム画面でログインを保持できるようにしました。</li>
       <li>出欠連絡が保存・反映されない不具合を修正しました。</li>
       <li>送信内容がすぐ画面に反映されるようにしました。</li>
+      <li>メッセージに👍リアクションを実装しました。</li>
     </ul>
     <section id="adminSection" hidden>
       <hr>
@@ -322,6 +325,7 @@
     messages: [],
     events: [],
     attendance: [],
+    reactions: [],
     attendanceDate: '',
     attendanceStatus: '',
     lastAttendanceUpdatedAt: 0,
@@ -432,6 +436,7 @@
       state.messages = result.messages;
       state.events = result.events || [];
       state.attendance = result.attendance || [];
+      state.reactions = result.reactions || [];
       $('roomTitle').textContent = result.roomName;
       $('status').textContent = '接続中・自動更新';
       renderMembers();
@@ -521,6 +526,13 @@
   function formatBody(body) {
     return esc(body).replace(/@([A-Za-z0-9_]{2,20})/g, '<span class="mention">@$1</span>');
   }
+  function reactionButton(message) {
+    var reactions = state.reactions.filter(function(row) { return row.messageId === message.id; });
+    var mine = state.me && reactions.some(function(row) { return row.studentId === state.me.studentId; });
+    var names = reactions.map(function(row) { return row.displayName; }).join('、');
+    return '<button class="reaction-button' + (mine ? ' active' : '') + '" data-reaction="' + message.id +
+      '" type="button" title="' + esc(names) + '">👍' + (reactions.length ? ' ' + reactions.length : '') + '</button>';
+  }
   function renderMessages() {
     var box = $('messages');
     var nearBottom = box.scrollHeight - box.scrollTop - box.clientHeight < 160;
@@ -536,7 +548,8 @@
         '<div class="avatar">' + esc(message.displayName.slice(0, 1)) + '</div>' +
         '<div class="msg-main"><div class="msg-head"><span class="msg-name">' + esc(message.displayName) + '</span>' +
         '<span class="msg-meta">@' + esc(message.handle) + '・' + esc(time) + '</span></div>' +
-        '<div class="msg-body">' + (message.deleted ? '<span class="muted">削除された投稿</span>' : formatBody(message.body)) + '</div></div>' +
+        '<div class="msg-body">' + (message.deleted ? '<span class="muted">削除された投稿</span>' : formatBody(message.body)) + '</div>' +
+        (message.deleted ? '' : reactionButton(message)) + '</div>' +
         (canDelete ? '<button class="delete" data-delete="' + message.id + '" type="button" aria-label="削除">×</button>' : '') +
         '</article>';
     }).join('');
@@ -548,6 +561,32 @@
           if (!result.ok) throw new Error(result.error);
           return loadState(false);
         }).catch(function(e) { toast(e.message); });
+      });
+    });
+    Array.prototype.forEach.call(document.querySelectorAll('[data-reaction]'), function(button) {
+      button.addEventListener('click', function() {
+        var messageId = Number(button.getAttribute('data-reaction'));
+        var mine = state.reactions.filter(function(row) {
+          return row.messageId === messageId && row.studentId === state.me.studentId;
+        })[0];
+        if (mine) {
+          state.reactions = state.reactions.filter(function(row) { return row !== mine; });
+        } else {
+          state.reactions.push({
+            messageId: messageId,
+            studentId: state.me.studentId,
+            displayName: state.me.displayName,
+            createdAt: Date.now()
+          });
+        }
+        renderMessages();
+        callApi('apiToggleReaction', [INVITE, state.sessionToken, messageId]).then(function(result) {
+          if (!result.ok) throw new Error(result.error);
+          return loadState(false);
+        }).catch(function(e) {
+          toast(e.message || 'リアクションできませんでした。');
+          loadState(false).catch(function() {});
+        });
       });
     });
     if (nearBottom || state.firstLoad) scrollMessages();
