@@ -103,6 +103,18 @@
   .pin-check input { width: auto; }
   .pin-button { border: 1px solid #bbd8c2; background: #fff; color: #15803d; border-radius: 999px; padding: 6px 10px; font-weight: 800; cursor: pointer; white-space: nowrap; }
   .pin-button.active { background: #16a34a; color: #fff; }
+  .attendance-statuses { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
+  .attendance-choice { border: 2px solid #bbd8c2; background: #fff; color: #14532d; border-radius: 14px; padding: 14px 4px; font-size: 17px; font-weight: 800; cursor: pointer; }
+  .attendance-choice.selected[data-status="出席"] { background: #16a34a; border-color: #16a34a; color: #fff; }
+  .attendance-choice.selected[data-status="欠席"] { background: #dc2626; border-color: #dc2626; color: #fff; }
+  .attendance-choice.selected[data-status="早退"] { background: #d97706; border-color: #d97706; color: #fff; }
+  .attendance-choice.selected[data-status="遅刻"] { background: #2563eb; border-color: #2563eb; color: #fff; }
+  .status-badge { border-radius: 999px; padding: 4px 10px; font-weight: 800; font-size: 13px; white-space: nowrap; background: #e5e7eb; color: #475569; }
+  .status-badge[data-status="出席"] { background: #dcfce7; color: #15803d; }
+  .status-badge[data-status="欠席"] { background: #fee2e2; color: #b91c1c; }
+  .status-badge[data-status="早退"] { background: #fef3c7; color: #b45309; }
+  .status-badge[data-status="遅刻"] { background: #dbeafe; color: #1d4ed8; }
+  .attendance-summary { color: #475569; font-weight: 700; line-height: 1.7; }
   @media (max-width: 720px) { .day { min-height: 58px; padding: 4px; } .day-event { font-size: 10px; } }
   @media (max-width: 720px) {
     .chat-layout { grid-template-columns: 1fr; }
@@ -136,12 +148,13 @@
 <nav id="mainTabs" class="main-tabs" hidden>
   <button id="chatTab" class="main-tab active" type="button">チャット</button>
   <button id="calendarTab" class="main-tab" type="button">カレンダー</button>
+  <button id="attendanceTab" class="main-tab" type="button">出欠確認</button>
 </nav>
 
 <main id="setupView" class="setup-wrap">
   <section class="card">
     <h2>男子テニス部</h2>
-    <p class="muted">招待リンクを知っている人だけが参加できます。承認はありません。</p>
+    <p class="muted">リンクを知っている人だけが参加できます。承認はありません。</p>
 
     <div class="tabs">
       <button id="loginTab" class="tab active" type="button">ログイン</button>
@@ -171,7 +184,7 @@
       </div>
       <button id="authSubmit" class="primary full" type="submit">ログインする</button>
     </form>
-    <p class="fine">招待リンクをSNSなどに公開しないでください。</p>
+    <p class="fine">リンクをSNSなどに公開しないでください。</p>
   </section>
 </main>
 
@@ -230,6 +243,26 @@
   </section>
 </main>
 
+<main id="attendanceView" class="calendar-wrap" hidden>
+  <section class="calendar-card">
+    <h2>出欠確認</h2>
+    <label>日付<input id="attendanceDate" type="date"></label>
+    <div class="attendance-statuses">
+      <button class="attendance-choice" data-status="出席" type="button">出席</button>
+      <button class="attendance-choice" data-status="欠席" type="button">欠席</button>
+      <button class="attendance-choice" data-status="早退" type="button">早退</button>
+      <button class="attendance-choice" data-status="遅刻" type="button">遅刻</button>
+    </div>
+    <label>備考<textarea id="attendanceNote" rows="3" maxlength="300" placeholder="欠席理由や早退遅刻の時刻を記載してください"></textarea></label>
+    <button id="attendanceSubmit" class="primary full" type="button">送信する</button>
+  </section>
+  <section class="calendar-card">
+    <h2 id="attendanceListTitle">みんなの出欠状況</h2>
+    <p id="attendanceSummary" class="attendance-summary"></p>
+    <ul id="attendanceList" class="event-list"></ul>
+  </section>
+</main>
+
 <dialog id="settingsDialog">
   <div class="dialog-card">
     <div class="dialog-head">
@@ -270,6 +303,9 @@
     members: [],
     messages: [],
     events: [],
+    attendance: [],
+    attendanceDate: '',
+    attendanceStatus: '',
     activeTab: 'chat',
     calendarCursor: null,
     selectedDate: '', 
@@ -318,7 +354,6 @@
   $('authForm').addEventListener('submit', function(event) {
     event.preventDefault();
     showError('');
-    if (!INVITE) { showError('招待リンクから入ってください。'); return; }
     var studentId = $('studentId').value.trim();
     var password = $('password').value;
     var button = $('authSubmit');
@@ -359,11 +394,13 @@
       state.members = result.members;
       state.messages = result.messages;
       state.events = result.events || [];
+      state.attendance = result.attendance || [];
       $('roomTitle').textContent = result.roomName;
       $('status').textContent = '接続中・自動更新';
       renderMembers();
       renderMessages();
       renderCalendar();
+      renderAttendance();
       if (enterChat || !$('chatView').hidden) showChat();
       var newest = state.messages.length ? state.messages[state.messages.length - 1].id : 0;
       if (!state.firstLoad && newest > previousLast) notifyMentions(previousLast);
@@ -392,11 +429,12 @@
     $('setupView').hidden = false;
     $('chatView').hidden = true;
     $('calendarView').hidden = true;
+    $('attendanceView').hidden = true;
     $('mainTabs').hidden = true;
     $('membersToggle').hidden = true;
     $('settingsOpen').hidden = true;
     $('logoutTop').hidden = true;
-    $('status').textContent = INVITE ? 'ログインしてください' : '招待リンクが必要です';
+    $('status').textContent = 'ログインしてください';
     if (state.pollTimer) { clearInterval(state.pollTimer); state.pollTimer = null; }
   }
 
@@ -602,13 +640,17 @@
     state.activeTab = tab;
     $('chatTab').classList.toggle('active', tab === 'chat');
     $('calendarTab').classList.toggle('active', tab === 'calendar');
+    $('attendanceTab').classList.toggle('active', tab === 'attendance');
     $('chatView').hidden = tab !== 'chat';
     $('calendarView').hidden = tab !== 'calendar';
+    $('attendanceView').hidden = tab !== 'attendance';
     if (tab === 'chat') scrollMessages();
     if (tab === 'calendar') renderCalendar();
+    if (tab === 'attendance') renderAttendance();
   }
   $('chatTab').addEventListener('click', function() { setActiveTab('chat'); });
   $('calendarTab').addEventListener('click', function() { setActiveTab('calendar'); });
+  $('attendanceTab').addEventListener('click', function() { setActiveTab('attendance'); });
   $('prevMonth').addEventListener('click', function() {
     state.calendarCursor.setMonth(state.calendarCursor.getMonth() - 1);
     renderCalendar();
@@ -743,6 +785,70 @@
     });
   });
 
+
+  function renderAttendance() {
+    if (!state.attendanceDate) {
+      state.attendanceDate = dateKey(new Date());
+      $('attendanceDate').value = state.attendanceDate;
+    }
+    var mine = state.attendance.filter(function(row) {
+      return row.date === state.attendanceDate && state.me && row.studentId === state.me.studentId;
+    })[0];
+    if (mine && !state.attendanceStatus) {
+      state.attendanceStatus = mine.status;
+      $('attendanceNote').value = mine.note || '';
+    }
+    Array.prototype.forEach.call(document.querySelectorAll('.attendance-choice'), function(button) {
+      button.classList.toggle('selected', button.getAttribute('data-status') === state.attendanceStatus);
+    });
+    var parts = state.attendanceDate.split('-');
+    $('attendanceListTitle').textContent = Number(parts[1]) + '月' + Number(parts[2]) + '日のみんなの出欠状況';
+    var counts = { '出席': 0, '欠席': 0, '早退': 0, '遅刻': 0, '未回答': 0 };
+    var rows = state.members.map(function(member) {
+      var row = state.attendance.filter(function(item) {
+        return item.date === state.attendanceDate && item.studentId === member.studentId;
+      })[0];
+      var status = row ? row.status : '未回答';
+      counts[status]++;
+      return { member: member, row: row, status: status };
+    });
+    $('attendanceSummary').textContent =
+      '出席 ' + counts['出席'] + '人・欠席 ' + counts['欠席'] + '人・早退 ' + counts['早退'] +
+      '人・遅刻 ' + counts['遅刻'] + '人・未回答 ' + counts['未回答'] + '人';
+    $('attendanceList').innerHTML = rows.map(function(item) {
+      return '<li class="event-item"><div class="event-main">' +
+        '<div class="event-title">' + esc(item.member.displayName) + '</div>' +
+        (item.row && item.row.note ? '<div class="event-meta">' + esc(item.row.note) + '</div>' : '') +
+        '</div><span class="status-badge" data-status="' + esc(item.status) + '">' + esc(item.status) + '</span></li>';
+    }).join('') || '<li class="muted">メンバーがいません。</li>';
+  }
+  $('attendanceDate').addEventListener('change', function() {
+    state.attendanceDate = $('attendanceDate').value;
+    state.attendanceStatus = '';
+    $('attendanceNote').value = '';
+    renderAttendance();
+  });
+  Array.prototype.forEach.call(document.querySelectorAll('.attendance-choice'), function(button) {
+    button.addEventListener('click', function() {
+      state.attendanceStatus = button.getAttribute('data-status');
+      renderAttendance();
+    });
+  });
+  $('attendanceSubmit').addEventListener('click', function() {
+    if (!state.attendanceStatus) { toast('出席・欠席・早退・遅刻を選んでください。'); return; }
+    $('attendanceSubmit').disabled = true;
+    callApi('apiSetAttendance', [INVITE, state.sessionToken, state.attendanceDate, state.attendanceStatus, $('attendanceNote').value.trim()])
+      .then(function(result) {
+        if (!result.ok) throw new Error(result.error);
+        toast('出欠を送信しました。');
+        return loadState(false);
+      }).catch(function(e) {
+        toast(e.message || '送信できませんでした。');
+      }).finally(function() {
+        $('attendanceSubmit').disabled = false;
+      });
+  });
+
   function logout() {
     var token = state.sessionToken;
     state.sessionToken = '';
@@ -796,10 +902,7 @@
     }).catch(function(e) { toast(e.message); });
   });
 
-  if (!INVITE) {
-    showSetup();
-    showError('招待リンクから入ってください。');
-  } else if (state.sessionToken) {
+  if (state.sessionToken) {
     loadState(true).catch(function() {
       state.sessionToken = '';
       try { localStorage.removeItem('tennis-session'); } catch (e) {}

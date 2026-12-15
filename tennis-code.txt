@@ -26,8 +26,9 @@ function getBook_() {
   ensureSheet_(book, 'sessions', ['tokenHash','studentId','expiresAt']);
   ensureSheet_(book, 'messages', ['id','studentId','displayName','handle','body','createdAt','deleted']);
   ensureSheet_(book, 'events', ['id','date','startTime','endTime','title','place','memo','studentId','displayName','createdAt','deleted','pinned']);
+  ensureSheet_(book, 'attendance', ['date','studentId','displayName','status','note','updatedAt']);
   const first = book.getSheets()[0];
-  if (first && ['users','sessions','messages','events'].indexOf(first.getName()) === -1 && first.getLastRow() === 0) {
+  if (first && ['users','sessions','messages','events','attendance'].indexOf(first.getName()) === -1 && first.getLastRow() === 0) {
     book.deleteSheet(first);
   }
   return book;
@@ -66,9 +67,7 @@ function passwordHash_(salt, password) {
 }
 
 function inviteOk_(invite) {
-  const props = PropertiesService.getScriptProperties();
-  const hash = props.getProperty('INVITE_HASH') || INVITE_HASH;
-  return !!invite && sha256_(invite) === hash;
+  return true;
 }
 
 function fail_(message) { return { ok: false, error: message }; }
@@ -225,7 +224,17 @@ function apiState(invite, sessionToken) {
       return (a.date + a.startTime).localeCompare(b.date + b.startTime);
     });
 
-  return { ok: true, roomName: ROOM_NAME, me: publicUser_(me), members: members, messages: messages, events: events, serverTime: Date.now() };
+  const attendance = rows_(book.getSheetByName('attendance')).map(function(row) {
+    return {
+      date: String(row.date),
+      studentId: String(row.studentId),
+      displayName: String(row.displayName),
+      status: String(row.status),
+      note: String(row.note || ''),
+      updatedAt: Number(row.updatedAt)
+    };
+  });
+  return { ok: true, roomName: ROOM_NAME, me: publicUser_(me), members: members, messages: messages, events: events, attendance: attendance, serverTime: Date.now() };
 }
 
 function apiSend(invite, sessionToken, body) {
@@ -394,4 +403,33 @@ function apiTogglePin(invite, sessionToken, eventId) {
     }
   }
   return fail_('予定が見つかりません。');
+}
+
+
+function apiSetAttendance(invite, sessionToken, date, status, note) {
+  date = String(date || '').trim();
+  status = String(status || '').trim();
+  note = String(note || '').trim();
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return fail_('日付を選んでください。');
+  if (['出席','欠席','早退','遅刻'].indexOf(status) < 0) return fail_('出欠を選んでください。');
+  if (note.length > 300) return fail_('備考は300文字までです。');
+  const lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    const book = getBook_();
+    const me = authUser_(book, sessionToken);
+    if (!me) return fail_('ログインが必要です。');
+    const sheet = book.getSheetByName('attendance');
+    const all = rows_(sheet);
+    for (let i = 0; i < all.length; i++) {
+      if (String(all[i].date) === date && String(all[i].studentId) === String(me.studentId)) {
+        sheet.getRange(all[i]._row, 1, 1, 6).setValues([[date, String(me.studentId), String(me.displayName), status, note, Date.now()]]);
+        return { ok: true };
+      }
+    }
+    sheet.appendRow([date, String(me.studentId), String(me.displayName), status, note, Date.now()]);
+    return { ok: true };
+  } finally {
+    lock.releaseLock();
+  }
 }
