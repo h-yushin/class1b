@@ -50,7 +50,7 @@
 
   /* 左上：日時 */
   .clock-panel{padding:24px 24px 20px}
-  .date{font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:.02em}
+  .date{font-size:clamp(30px,4.2vw,46px);font-weight:800;letter-spacing:.01em;line-height:1.15}
   .time{font-size:clamp(58px,8vw,92px);line-height:1.02;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
   .seconds{font-size:.34em;font-weight:700;color:var(--muted);letter-spacing:0}
   .greeting{margin-top:6px;color:var(--muted);font-size:16px;font-weight:600}
