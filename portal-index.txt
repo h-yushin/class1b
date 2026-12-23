@@ -273,7 +273,7 @@
         <button id="f-cancel" type="button">キャンセル</button>
         <button class="danger" id="f-reset" type="button">最初の並びに戻す</button>
       </div>
-      <p class="hint" id="save-note">編集した内容はこのiPadのSafariに保存されます。カードの←→で並び替え、×で削除できます。</p>
+      <p class="hint" id="save-note">編集した内容は保存され、開き直しても残ります。カードの←→で並び替え、×で削除できます。</p>
     </section>
     <p class="hint" id="apps-hint">カードを押すと新しいタブで開きます。右上のペンのマークで、追加・削除・並び替え・名前やURL・アイコンの変更ができます。</p>
   </section>
@@ -388,14 +388,45 @@
   }
 
   function saveApps(){
-    try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(apps));
+    var json = JSON.stringify(apps);
+    var localOk = true;
+    try { localStorage.setItem(STORAGE_KEY, json); } catch (e) { localOk = false; }
+    if (window.google && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(function(){
+          document.getElementById('save-note').textContent =
+            '保存しました。開き直してもこの並び・アイコンのままです。';
+        })
+        .withFailureHandler(function(){
+          document.getElementById('save-note').textContent =
+            'サーバーへの保存に失敗しました。画像アイコンが大きすぎる場合は小さい画像で試してください。';
+        })
+        .saveSavedApps(json);
       return true;
-    } catch (e) {
+    }
+    if (!localOk) {
       document.getElementById('save-note').textContent =
         'この環境では保存できませんでした。開き直すと元の並びに戻る場合があります。';
-      return false;
     }
+    return localOk;
+  }
+
+  function loadAppsFromServer(){
+    if (!(window.google && google.script && google.script.run)) return;
+    google.script.run
+      .withSuccessHandler(function(json){
+        if (!json) return;
+        try {
+          var parsed = JSON.parse(json);
+          if (Array.isArray(parsed) && parsed.length) {
+            apps = parsed;
+            try { localStorage.setItem(STORAGE_KEY, json); } catch (e) {}
+            renderApps();
+          }
+        } catch (e) {}
+      })
+      .withFailureHandler(function(){})
+      .getSavedApps();
   }
 
   function safeUrl(u){
@@ -578,13 +609,15 @@
       var img = new Image();
       img.onload = function(){
         // 正方形に切り取って小さくし、保存容量を抑える
-        var size = 160;
+        var size = 128;
         var canvas = document.createElement('canvas');
         canvas.width = size; canvas.height = size;
         var ctx = canvas.getContext('2d');
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, size, size);
         var side = Math.min(img.width, img.height);
         ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
-        pendingIconData = canvas.toDataURL('image/png');
+        pendingIconData = canvas.toDataURL('image/jpeg', 0.82);
         document.getElementById('f-iconurl').value = '';
         updateIconPreview();
       };
@@ -594,6 +627,7 @@
   });
 
   renderApps();
+  loadAppsFromServer();
 </script>
 </body>
 </html>

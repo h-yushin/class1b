@@ -122,3 +122,36 @@ function addDays_(date, days) {
   d.setDate(d.getDate() + days);
   return d;
 }
+
+/**
+ * 編集したアプリ一覧の保存（ユーザープロパティ）。
+ * 1つの値の上限に収まるよう、JSONを分割して保存する。
+ */
+function getSavedApps() {
+  var props = PropertiesService.getUserProperties();
+  var count = Number(props.getProperty('portalAppsCount') || 0);
+  if (!count) return '';
+  var parts = [];
+  for (var i = 0; i < count; i++) {
+    parts.push(props.getProperty('portalApps_' + i) || '');
+  }
+  return parts.join('');
+}
+
+function saveSavedApps(json) {
+  json = String(json || '');
+  if (json.length > 400000) throw new Error('保存データが大きすぎます');
+  var props = PropertiesService.getUserProperties();
+  var oldCount = Number(props.getProperty('portalAppsCount') || 0);
+  var chunkSize = 8000;
+  var count = Math.ceil(json.length / chunkSize) || 1;
+  var values = { portalAppsCount: String(count) };
+  for (var i = 0; i < count; i++) {
+    values['portalApps_' + i] = json.substring(i * chunkSize, (i + 1) * chunkSize);
+  }
+  props.setProperties(values);
+  for (var j = count; j < oldCount; j++) {
+    props.deleteProperty('portalApps_' + j);
+  }
+  return true;
+}
