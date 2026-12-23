@@ -25,7 +25,10 @@ function getDashboard() {
 
   return {
     updatedAt: Utilities.formatDate(now, tz, 'HH:mm'),
-    eventsToday: getEvents_(todayStart, tomorrowStart, tz),
+    eventsToday: getEvents_(todayStart, tomorrowStart, tz).filter(function (e) {
+      // 終わった予定は表示しない（終日予定は残す）
+      return e.allDay || e.endMs > now.getTime();
+    }),
     eventsTomorrow: getEvents_(tomorrowStart, dayAfterTomorrowStart, tz),
     tasks: getTasks_(tz)
   };
@@ -50,6 +53,7 @@ function getEvents_(start, end, tz) {
         start: Utilities.formatDate(eventStart, tz, 'HH:mm'),
         end: Utilities.formatDate(eventEnd, tz, 'HH:mm'),
         startMs: eventStart.getTime(),
+        endMs: eventEnd.getTime(),
         location: event.getLocation() || ''
       });
     });

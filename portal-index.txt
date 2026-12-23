@@ -33,9 +33,13 @@
     display:grid;
     grid-template-columns:minmax(320px,5fr) 7fr;
     gap:18px;
-    align-items:start;
+    align-items:stretch;
+    height:calc(100dvh - 40px);
   }
-  .left{display:grid;gap:18px}
+  .left{display:flex;flex-direction:column;gap:18px;min-height:0}
+  .dashboard-panel{display:flex;flex-direction:column;flex:1;min-height:0}
+  #dashboard{overflow-y:auto;min-height:0;padding-right:4px;-webkit-overflow-scrolling:touch}
+  .apps-section{overflow-y:auto;min-height:0;padding-right:2px;-webkit-overflow-scrolling:touch}
   .panel{
     background:rgba(255,255,255,.92);
     border:1px solid rgba(255,255,255,.8);
@@ -182,7 +186,9 @@
 
   @media (max-width:900px){
     body{padding:12px}
-    .layout{grid-template-columns:1fr}
+    .layout{grid-template-columns:1fr;height:auto}
+    .dashboard-panel{max-height:62dvh}
+    .apps-section{overflow:visible}
     .grid{grid-template-columns:repeat(2,1fr)}
     .app{min-height:118px;padding:16px}
   }
@@ -208,7 +214,7 @@
       <div class="greeting" id="greeting"></div>
     </section>
 
-    <section class="panel" aria-label="カレンダーとタスク">
+    <section class="panel dashboard-panel" aria-label="カレンダーとタスク">
       <div class="panel-head">
         <div class="panel-title">今日の予定・タスク</div>
         <div style="display:flex;align-items:center;gap:8px">
@@ -229,7 +235,7 @@
   </div>
 
   <!-- 右 -->
-  <section aria-label="Googleアプリ">
+  <section class="apps-section" aria-label="Googleアプリ">
     <div class="apps-title">ワンタップで開く</div>
     <div class="grid" id="app-grid"></div>
 
