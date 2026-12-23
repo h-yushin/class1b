@@ -1,0 +1,124 @@
+/**
+ * 学校ポータル（Google Apps Script版）
+ *
+ * デプロイ設定:
+ *   次のユーザーとして実行: 自分（学校アカウント）
+ *   アクセスできるユーザー: 自分のみ
+ *
+ * タスク表示には、Apps Scriptエディタ左側の「サービス +」から
+ * 「Google Tasks API」を追加してください（識別子は Tasks のまま）。
+ */
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('学校ポータル')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+function getDashboard() {
+  var tz = 'Asia/Tokyo';
+  var now = new Date();
+  var todayStart = startOfDay_(now);
+  var tomorrowStart = addDays_(todayStart, 1);
+  var dayAfterTomorrowStart = addDays_(todayStart, 2);
+
+  return {
+    updatedAt: Utilities.formatDate(now, tz, 'HH:mm'),
+    eventsToday: getEvents_(todayStart, tomorrowStart, tz),
+    eventsTomorrow: getEvents_(tomorrowStart, dayAfterTomorrowStart, tz),
+    tasks: getTasks_(tz)
+  };
+}
+
+function getEvents_(start, end, tz) {
+  var events = [];
+  var calendars = CalendarApp.getAllOwnedCalendars();
+
+  // 所有カレンダーが取れない場合は既定カレンダーだけ見る
+  if (!calendars || calendars.length === 0) {
+    calendars = [CalendarApp.getDefaultCalendar()];
+  }
+
+  calendars.forEach(function (calendar) {
+    calendar.getEvents(start, end).forEach(function (event) {
+      var eventStart = event.getStartTime();
+      var eventEnd = event.getEndTime();
+      events.push({
+        title: event.getTitle() || '(タイトルなし)',
+        allDay: event.isAllDayEvent(),
+        start: Utilities.formatDate(eventStart, tz, 'HH:mm'),
+        end: Utilities.formatDate(eventEnd, tz, 'HH:mm'),
+        startMs: eventStart.getTime(),
+        location: event.getLocation() || ''
+      });
+    });
+  });
+
+  events.sort(function (a, b) {
+    if (a.allDay !== b.allDay) return a.allDay ? -1 : 1;
+    return a.startMs - b.startMs;
+  });
+
+  return events.slice(0, 20);
+}
+
+function getTasks_(tz) {
+  // Google Tasks API（高度なサービス）が未追加なら、画面側に案内を出す
+  if (typeof Tasks === 'undefined') {
+    return {
+      items: [],
+      error: 'タスクを表示するには、Apps Scriptの「サービス +」から Google Tasks API を追加してください。'
+    };
+  }
+
+  try {
+    var items = [];
+    var taskLists = Tasks.Tasklists.list().items || [];
+
+    taskLists.forEach(function (list) {
+      var result = Tasks.Tasks.list(list.id, {
+        showCompleted: false,
+        showHidden: false,
+        maxResults: 100
+      });
+      (result.items || []).forEach(function (task) {
+        if (!task.title) return;
+        var dueMs = task.due ? new Date(task.due).getTime() : null;
+        items.push({
+          title: task.title,
+          listTitle: list.title || '',
+          due: dueMs ? Utilities.formatDate(new Date(dueMs), tz, 'M/d') : '',
+          dueMs: dueMs
+        });
+      });
+    });
+
+    // 期限が近い順。期限なしは最後
+    items.sort(function (a, b) {
+      if (a.dueMs === null && b.dueMs === null) return 0;
+      if (a.dueMs === null) return 1;
+      if (b.dueMs === null) return -1;
+      return a.dueMs - b.dueMs;
+    });
+
+    return { items: items.slice(0, 12), error: '' };
+  } catch (e) {
+    return {
+      items: [],
+      error: 'タスクを取得できませんでした。Google Tasks APIの追加と承認を確認してください。'
+    };
+  }
+}
+
+function startOfDay_(date) {
+  var d = new Date(date);
+  d.setHours(0, 0, 0, 0);
+  return d;
+}
+
+function addDays_(date, days) {
+  var d = new Date(date);
+  d.setDate(d.getDate() + days);
+  return d;
+}

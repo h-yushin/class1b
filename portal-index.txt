@@ -1,0 +1,599 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>学校ポータル</title>
+<style>
+  :root{
+    --bg:#eef2f7;
+    --panel:#ffffff;
+    --text:#17202b;
+    --muted:#687386;
+    --line:#e2e8f0;
+    --blue:#1a73e8;
+    --shadow:0 10px 30px rgba(23,32,43,.08);
+    --radius:22px;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Noto Sans JP",sans-serif;
+    background:
+      radial-gradient(900px 500px at 0% 0%, #dbeafe 0, transparent 55%),
+      radial-gradient(800px 500px at 100% 100%, #dcfce7 0, transparent 50%),
+      var(--bg);
+    color:var(--text);
+    padding:18px;
+  }
+  a{color:inherit;text-decoration:none}
+  .layout{
+    max-width:1400px;
+    margin:0 auto;
+    display:grid;
+    grid-template-columns:minmax(320px,5fr) 7fr;
+    gap:18px;
+    align-items:start;
+  }
+  .left{display:grid;gap:18px}
+  .panel{
+    background:rgba(255,255,255,.92);
+    border:1px solid rgba(255,255,255,.8);
+    border-radius:var(--radius);
+    box-shadow:var(--shadow);
+    padding:22px;
+  }
+
+  /* 左上：日時 */
+  .clock-panel{padding:24px 24px 20px}
+  .date{font-size:clamp(20px,2.6vw,28px);font-weight:700;letter-spacing:.02em}
+  .time{font-size:clamp(58px,8vw,92px);line-height:1.02;font-weight:800;letter-spacing:-.03em;font-variant-numeric:tabular-nums}
+  .seconds{font-size:.34em;font-weight:700;color:var(--muted);letter-spacing:0}
+  .greeting{margin-top:6px;color:var(--muted);font-size:16px;font-weight:600}
+
+  /* 左下：カレンダー・タスク */
+  .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
+  .panel-title{font-size:19px;font-weight:800}
+  .updated{font-size:12px;color:var(--muted);white-space:nowrap}
+  .refresh{
+    border:0;background:#e8f0fe;color:var(--blue);
+    font:inherit;font-size:13px;font-weight:700;
+    padding:8px 14px;border-radius:999px;cursor:pointer;
+  }
+  .refresh:active{transform:scale(.97)}
+  .section-label{
+    margin:16px 0 8px;font-size:13px;font-weight:800;color:var(--muted);
+    letter-spacing:.08em;
+  }
+  .section-label:first-of-type{margin-top:8px}
+  .row{
+    display:flex;gap:12px;align-items:baseline;
+    padding:10px 2px;border-top:1px solid var(--line);
+  }
+  .row:first-child{border-top:0}
+  .row-time{
+    flex:0 0 92px;font-weight:800;font-variant-numeric:tabular-nums;color:var(--blue);font-size:14px;
+  }
+  .row-main{min-width:0}
+  .row-title{font-weight:700;line-height:1.35;word-break:break-word}
+  .row-sub{font-size:12px;color:var(--muted);margin-top:2px}
+  .empty,.notice{color:var(--muted);line-height:1.6;padding:8px 2px;font-size:14px}
+  .due{
+    flex:0 0 92px;font-weight:800;font-size:14px;color:#b45309;font-variant-numeric:tabular-nums;
+  }
+  .due.none{color:var(--muted);font-weight:600}
+  .open-links{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}
+  .open-links a{
+    text-align:center;padding:13px 10px;border-radius:14px;
+    background:#f1f5f9;font-weight:800;font-size:15px;
+  }
+  .open-links a:active{background:#e2e8f0}
+
+  /* 右：アプリ */
+  .apps-title{font-size:19px;font-weight:800;margin:2px 2px 14px}
+  .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .app{
+    position:relative;display:flex;flex-direction:column;gap:12px;
+    min-height:128px;padding:18px;border-radius:20px;background:var(--panel);
+    box-shadow:var(--shadow);border:1px solid rgba(255,255,255,.8);
+  }
+  .app:active{transform:scale(.98)}
+  .icon{
+    width:52px;height:52px;border-radius:15px;display:grid;place-items:center;
+    color:#fff;font-size:24px;font-weight:900;letter-spacing:-.02em;
+  }
+  .app-name{font-size:18px;font-weight:800;line-height:1.25}
+  .app-sub{font-size:12px;color:var(--muted);font-weight:600;margin-top:-8px}
+  .new-btn{
+    position:absolute;top:12px;right:12px;
+    width:38px;height:38px;border-radius:50%;
+    display:grid;place-items:center;
+    background:#e8f0fe;color:var(--blue);
+    font-size:24px;font-weight:700;line-height:1;
+  }
+  .new-btn:active{background:#d2e3fc}
+  .hint{margin:14px 2px 0;color:var(--muted);font-size:13px;line-height:1.6}
+
+  .c-drive{background:#f9ab00}.c-docs{background:#4285f4}.c-sheets{background:#34a853}
+  .c-slides{background:#f9ab00}
+  .c-gmail{background:#ea4335}.c-calendar{background:#1a73e8}.c-tasks{background:#4285f4}
+  .c-notebook{background:#7c3aed}
+  .edit-toggle{
+    position:fixed;top:14px;right:14px;z-index:50;
+    display:grid;place-items:center;
+    width:52px;height:52px;padding:0;border-radius:50%;border:1px solid rgba(255,255,255,.65);cursor:pointer;
+    background:rgba(23,32,43,.92);color:#fff;
+    box-shadow:0 10px 26px rgba(23,32,43,.28);
+    backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px);
+    transition:background .18s ease, transform .12s ease;
+  }
+  .edit-toggle svg{width:23px;height:23px}
+  .edit-toggle .icon-check{display:none}
+  .edit-toggle.on{background:var(--blue)}
+  .edit-toggle.on .icon-pen{display:none}
+  .edit-toggle.on .icon-check{display:block}
+  .edit-toggle:active{transform:scale(.95)}
+  body{padding-top:22px}
+  .app{cursor:pointer}
+  .card-tools{position:absolute;top:8px;right:8px;display:none;gap:6px;z-index:2}
+  body.editing .card-tools{display:flex}
+  body.editing .new-btn{display:none}
+  body.editing .app{outline:2px dashed #93c5fd;outline-offset:-2px}
+  .tool-btn{
+    width:34px;height:34px;border-radius:50%;border:0;cursor:pointer;
+    background:#eef2f7;color:var(--text);font-size:16px;font-weight:800;line-height:1;
+  }
+  .tool-btn.del{background:#fee2e2;color:#b91c1c}
+  .add-card{
+    display:none;place-items:center;min-height:128px;border-radius:20px;
+    border:2px dashed #93c5fd;background:rgba(255,255,255,.6);
+    font-size:17px;font-weight:800;color:var(--blue);cursor:pointer;font-family:inherit;
+  }
+  body.editing .add-card{display:grid}
+  .edit-panel{margin-top:14px}
+  .edit-panel[hidden]{display:none}
+  .edit-panel label{display:block;font-size:13px;font-weight:800;color:var(--muted);margin:12px 0 5px}
+  .edit-panel input,.edit-panel select{
+    width:100%;font:inherit;font-size:16px;padding:12px 14px;
+    border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--text);
+  }
+  .edit-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}
+  .edit-actions button{
+    font:inherit;font-weight:800;font-size:15px;border:0;cursor:pointer;
+    padding:12px 18px;border-radius:999px;background:#f1f5f9;color:var(--text);
+  }
+  .edit-actions .primary{background:var(--blue);color:#fff}
+  .edit-actions .danger{background:#fee2e2;color:#b91c1c;margin-left:auto}
+  .icon{overflow:hidden}
+  .icon img{width:100%;height:100%;object-fit:cover;display:block}
+  .emoji-row{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+  .emoji-row button{
+    width:46px;height:46px;border-radius:12px;border:1px solid var(--line);
+    background:#fff;font-size:24px;cursor:pointer;line-height:1;
+  }
+  .emoji-row button:active{background:#e8f0fe}
+  .icon-preview-row{display:flex;align-items:center;gap:14px;margin-top:10px}
+  .icon-preview{
+    width:64px;height:64px;border-radius:17px;display:grid;place-items:center;
+    color:#fff;font-size:28px;font-weight:900;overflow:hidden;background:#1a73e8;flex:0 0 auto;
+  }
+  .icon-preview img{width:100%;height:100%;object-fit:cover;display:block}
+  .edit-panel input[type=file]{padding:10px 14px;background:#f8fafc}
+
+  @media (max-width:900px){
+    body{padding:12px}
+    .layout{grid-template-columns:1fr}
+    .grid{grid-template-columns:repeat(2,1fr)}
+    .app{min-height:118px;padding:16px}
+  }
+  @media (max-width:430px){
+    .grid{grid-template-columns:repeat(2,1fr);gap:10px}
+    .app-name{font-size:16px}
+    .row-time,.due{flex-basis:78px}
+  }
+</style>
+</head>
+<body>
+<button class="edit-toggle" id="edit-toggle" type="button" aria-label="アプリを編集" aria-pressed="false">
+  <svg class="icon-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>
+  <svg class="icon-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>
+</button>
+<main class="layout">
+
+  <!-- 左 -->
+  <div class="left">
+    <section class="panel clock-panel" aria-label="現在の日時">
+      <div class="date" id="date">----</div>
+      <div class="time"><span id="time">--:--</span><span class="seconds" id="seconds"></span></div>
+      <div class="greeting" id="greeting"></div>
+    </section>
+
+    <section class="panel" aria-label="カレンダーとタスク">
+      <div class="panel-head">
+        <div class="panel-title">今日の予定・タスク</div>
+        <div style="display:flex;align-items:center;gap:8px">
+          <span class="updated" id="updated"></span>
+          <button class="refresh" id="refresh" type="button">更新</button>
+        </div>
+      </div>
+
+      <div id="dashboard">
+        <div class="empty">読み込み中…</div>
+      </div>
+
+      <div class="open-links">
+        <a href="https://calendar.google.com/calendar/u/0/r" target="_blank" rel="noopener">カレンダーを開く</a>
+        <a href="https://tasks.google.com/" target="_blank" rel="noopener">タスクを開く</a>
+      </div>
+    </section>
+  </div>
+
+  <!-- 右 -->
+  <section aria-label="Googleアプリ">
+    <div class="apps-title">ワンタップで開く</div>
+    <div class="grid" id="app-grid"></div>
+
+    <section class="panel edit-panel" id="edit-panel" hidden aria-label="アプリの編集">
+      <div class="panel-title" id="edit-title">アプリを編集</div>
+      <label for="f-name">名前</label>
+      <input id="f-name" type="text" placeholder="例：ロイロノート">
+      <label for="f-url">開くURL</label>
+      <input id="f-url" type="url" inputmode="url" placeholder="https://…">
+      <label for="f-sub">説明（小さい文字）</label>
+      <input id="f-sub" type="text" placeholder="例：課題・提出">
+      <label for="f-icon">アイコン（文字・絵文字）</label>
+      <input id="f-icon" type="text" maxlength="8" placeholder="例：ロ、📚">
+      <div class="emoji-row" id="emoji-row" aria-label="絵文字を選ぶ"></div>
+      <label for="f-iconurl">アイコン画像のURL（任意）</label>
+      <input id="f-iconurl" type="url" inputmode="url" placeholder="https://…（画像のURL）">
+      <label for="f-iconfile">アイコン画像をアップロード（任意）</label>
+      <input id="f-iconfile" type="file" accept="image/*">
+      <div class="icon-preview-row">
+        <div class="icon-preview" id="icon-preview">?</div>
+        <div>
+          <div class="hint" style="margin:0">プレビュー。画像を設定すると、文字・絵文字より画像が優先されます。</div>
+          <button type="button" id="f-iconclear" style="font:inherit;font-weight:800;border:0;cursor:pointer;padding:8px 14px;border-radius:999px;background:#fee2e2;color:#b91c1c;margin-top:8px">画像アイコンを消す</button>
+        </div>
+      </div>
+      <label for="f-color">アイコンの色</label>
+      <select id="f-color">
+        <option value="#1a73e8">青</option>
+        <option value="#00a0e9">水色</option>
+        <option value="#34a853">緑</option>
+        <option value="#f9ab00">黄</option>
+        <option value="#ea4335">赤</option>
+        <option value="#9334e6">紫</option>
+        <option value="#17202b">黒</option>
+        <option value="#687386">グレー</option>
+      </select>
+      <label for="f-newurl">「＋」で開く新規作成URL（任意）</label>
+      <input id="f-newurl" type="url" inputmode="url" placeholder="https://…（なければ空欄）">
+      <div class="edit-actions">
+        <button class="primary" id="f-save" type="button">保存</button>
+        <button id="f-cancel" type="button">キャンセル</button>
+        <button class="danger" id="f-reset" type="button">最初の並びに戻す</button>
+      </div>
+      <p class="hint" id="save-note">編集した内容はこのiPadのSafariに保存されます。カードの←→で並び替え、×で削除できます。</p>
+    </section>
+    <p class="hint" id="apps-hint">カードを押すと新しいタブで開きます。右上のペンのマークで、追加・削除・並び替え・名前やURL・アイコンの変更ができます。</p>
+  </section>
+</main>
+
+<script>
+  function pad(n){ return String(n).padStart(2,'0'); }
+
+  function updateClock(){
+    var now = new Date();
+    var weekdays = ['日','月','火','水','木','金','土'];
+    document.getElementById('date').textContent =
+      now.getFullYear() + '年' + (now.getMonth()+1) + '月' + now.getDate() + '日（' + weekdays[now.getDay()] + '）';
+    document.getElementById('time').textContent = pad(now.getHours()) + ':' + pad(now.getMinutes());
+    document.getElementById('seconds').textContent = ':' + pad(now.getSeconds());
+
+    var h = now.getHours();
+    document.getElementById('greeting').textContent =
+      h < 5  ? '夜更かし中。無理しないでね' :
+      h < 11 ? 'おはよう' :
+      h < 17 ? 'こんにちは' :
+      h < 22 ? 'おつかれさま' : 'そろそろ休む時間';
+  }
+  updateClock();
+  setInterval(updateClock, 1000);
+
+  function esc(s){
+    return String(s == null ? '' : s)
+      .replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;')
+      .replace(/"/g,'&quot;').replace(/'/g,'&#39;');
+  }
+
+  function eventRows(events){
+    if (!events || !events.length) return '<div class="empty">予定はありません</div>';
+    return events.map(function(e){
+      var time = e.allDay ? '終日' : esc(e.start) + '–' + esc(e.end);
+      var sub = e.location ? '<div class="row-sub">' + esc(e.location) + '</div>' : '';
+      return '<div class="row"><div class="row-time">' + time + '</div>' +
+             '<div class="row-main"><div class="row-title">' + esc(e.title) + '</div>' + sub + '</div></div>';
+    }).join('');
+  }
+
+  function taskRows(tasks){
+    if (tasks && tasks.error) return '<div class="notice">' + esc(tasks.error) + '</div>';
+    var items = (tasks && tasks.items) || [];
+    if (!items.length) return '<div class="empty">未完了のタスクはありません</div>';
+    return items.map(function(t){
+      var due = t.due
+        ? '<div class="due">' + esc(t.due) + 'まで</div>'
+        : '<div class="due none">期限なし</div>';
+      var sub = t.listTitle ? '<div class="row-sub">' + esc(t.listTitle) + '</div>' : '';
+      return '<div class="row">' + due +
+             '<div class="row-main"><div class="row-title">' + esc(t.title) + '</div>' + sub + '</div></div>';
+    }).join('');
+  }
+
+  function render(data){
+    document.getElementById('updated').textContent = data.updatedAt ? data.updatedAt + ' 更新' : '';
+    document.getElementById('dashboard').innerHTML =
+      '<div class="section-label">今日</div>' + eventRows(data.eventsToday) +
+      '<div class="section-label">明日</div>' + eventRows(data.eventsTomorrow) +
+      '<div class="section-label">タスク（期限が近い順）</div>' + taskRows(data.tasks);
+  }
+
+  function loadDashboard(){
+    var box = document.getElementById('dashboard');
+    if (window.google && google.script && google.script.run) {
+      google.script.run
+        .withSuccessHandler(render)
+        .withFailureHandler(function(){
+          box.innerHTML = '<div class="notice">予定を取得できませんでした。下のボタンからカレンダー・タスクを開いてください。</div>';
+        })
+        .getDashboard();
+    } else {
+      // 通常のHTMLとして開いた場合（プレビュー用）
+      box.innerHTML = '<div class="notice">Apps Script版で開くと、ここに学校アカウントの今日・明日の予定とタスクが表示されます。</div>';
+    }
+  }
+
+  document.getElementById('refresh').addEventListener('click', loadDashboard);
+  loadDashboard();
+  setInterval(loadDashboard, 5 * 60 * 1000);
+
+  /* ===== 右側アプリ（編集可能） ===== */
+  var STORAGE_KEY = 'schoolPortalAppsV1';
+  var DEFAULT_APPS = [
+    {name:'Drive', url:'https://drive.google.com/drive/my-drive', sub:'ファイル', icon:'D', color:'#f9ab00', newUrl:''},
+    {name:'ドキュメント', url:'https://docs.google.com/document/u/0/', sub:'＋で新規作成', icon:'文', color:'#4285f4', newUrl:'https://docs.google.com/document/create'},
+    {name:'スプレッドシート', url:'https://docs.google.com/spreadsheets/u/0/', sub:'＋で新規作成', icon:'表', color:'#34a853', newUrl:'https://docs.google.com/spreadsheets/create'},
+    {name:'スライド', url:'https://docs.google.com/presentation/u/0/', sub:'＋で新規作成', icon:'▶', color:'#f9ab00', newUrl:'https://docs.google.com/presentation/create'},
+    {name:'Gmail', url:'https://mail.google.com/mail/u/0/', sub:'メール', icon:'M', color:'#ea4335', newUrl:''},
+    {name:'カレンダー', url:'https://calendar.google.com/calendar/u/0/r', sub:'予定・時間割', icon:'31', color:'#1a73e8', newUrl:''},
+    {name:'タスク', url:'https://tasks.google.com/', sub:'やること', icon:'✓', color:'#4285f4', newUrl:''},
+    {name:'NotebookLM', url:'https://notebooklm.google.com/', sub:'資料・勉強', icon:'N', color:'#7c3aed', newUrl:''},
+    {name:'ロイロノート', url:'https://loilonote.app', sub:'課題・提出', icon:'ロ', color:'#00a0e9', newUrl:''},
+    {name:'Lentrance', url:'https://www.lentrance.com/school/login', sub:'デジタル教科書・ログイン', icon:'L', color:'#e60012', newUrl:''}
+  ];
+
+  var apps = loadApps();
+  var editing = false;
+  var editingIndex = null; // null = 新規追加
+
+  function loadApps(){
+    try {
+      var raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        var parsed = JSON.parse(raw);
+        if (Array.isArray(parsed) && parsed.length) return parsed;
+      }
+    } catch (e) {}
+    return JSON.parse(JSON.stringify(DEFAULT_APPS));
+  }
+
+  function saveApps(){
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(apps));
+      return true;
+    } catch (e) {
+      document.getElementById('save-note').textContent =
+        'この環境では保存できませんでした。開き直すと元の並びに戻る場合があります。';
+      return false;
+    }
+  }
+
+  function safeUrl(u){
+    u = String(u || '').trim();
+    if (!/^https?:\/\//i.test(u)) u = 'https://' + u;
+    return u;
+  }
+
+  function renderApps(){
+    var grid = document.getElementById('app-grid');
+    var today = new Date().getDate();
+    var html = apps.map(function(app, i){
+      var icon = (app.name === 'カレンダー' && app.icon === '31') ? String(today) : app.icon;
+      var newBtn = app.newUrl
+        ? '<a class="new-btn" href="' + esc(safeUrl(app.newUrl)) + '" target="_blank" rel="noopener" aria-label="' + esc(app.name) + 'を新規作成">＋</a>'
+        : '';
+      return '<div class="app" data-index="' + i + '">' +
+        '<div class="card-tools">' +
+          '<button class="tool-btn" type="button" data-act="left" data-i="' + i + '" aria-label="左へ">←</button>' +
+          '<button class="tool-btn" type="button" data-act="right" data-i="' + i + '" aria-label="右へ">→</button>' +
+          '<button class="tool-btn del" type="button" data-act="del" data-i="' + i + '" aria-label="削除">×</button>' +
+        '</div>' + newBtn +
+        '<span class="icon" style="background:' + esc(app.color || '#1a73e8') + '">' +
+          (app.iconUrl ? '<img src="' + esc(app.iconUrl) + '" alt="">' : esc(icon || '?')) +
+        '</span>' +
+        '<span class="app-name">' + esc(app.name) + '</span>' +
+        (app.sub ? '<span class="app-sub">' + esc(app.sub) + '</span>' : '') +
+      '</div>';
+    }).join('');
+    html += '<button class="add-card" id="add-card" type="button">＋ アプリを追加</button>';
+    grid.innerHTML = html;
+
+    grid.querySelectorAll('.app').forEach(function(card){
+      card.addEventListener('click', function(ev){
+        if (ev.target.closest('.new-btn') || ev.target.closest('.tool-btn')) return;
+        var i = Number(card.getAttribute('data-index'));
+        if (editing) openEditor(i);
+        else window.open(safeUrl(apps[i].url), '_blank', 'noopener');
+      });
+    });
+    grid.querySelectorAll('.tool-btn').forEach(function(btn){
+      btn.addEventListener('click', function(ev){
+        ev.stopPropagation();
+        var i = Number(btn.getAttribute('data-i'));
+        var act = btn.getAttribute('data-act');
+        if (act === 'del') {
+          if (confirm('「' + apps[i].name + '」を消す？')) { apps.splice(i, 1); saveApps(); renderApps(); }
+        } else if (act === 'left' && i > 0) {
+          var t = apps[i-1]; apps[i-1] = apps[i]; apps[i] = t; saveApps(); renderApps();
+        } else if (act === 'right' && i < apps.length - 1) {
+          var t2 = apps[i+1]; apps[i+1] = apps[i]; apps[i] = t2; saveApps(); renderApps();
+        }
+      });
+    });
+    var add = document.getElementById('add-card');
+    if (add) add.addEventListener('click', function(){ openEditor(null); });
+  }
+
+  function openEditor(i){
+    editingIndex = i;
+    var app = (i === null)
+      ? {name:'', url:'', sub:'', icon:'', color:'#1a73e8', newUrl:''}
+      : apps[i];
+    document.getElementById('edit-title').textContent = (i === null) ? 'アプリを追加' : '「' + app.name + '」を編集';
+    document.getElementById('f-name').value = app.name || '';
+    document.getElementById('f-url').value = app.url || '';
+    document.getElementById('f-sub').value = app.sub || '';
+    document.getElementById('f-icon').value = app.icon || '';
+    document.getElementById('f-iconurl').value =
+      (app.iconUrl && app.iconUrl.indexOf('data:') !== 0) ? app.iconUrl : '';
+    pendingIconData = (app.iconUrl && app.iconUrl.indexOf('data:') === 0) ? app.iconUrl : '';
+    document.getElementById('f-iconfile').value = '';
+    updateIconPreview();
+    document.getElementById('f-newurl').value = app.newUrl || '';
+    var sel = document.getElementById('f-color');
+    sel.value = app.color || '#1a73e8';
+    if (sel.selectedIndex < 0) sel.selectedIndex = 0;
+    document.getElementById('edit-panel').hidden = false;
+    document.getElementById('edit-panel').scrollIntoView({behavior:'smooth', block:'nearest'});
+  }
+
+  function closeEditor(){
+    document.getElementById('edit-panel').hidden = true;
+    editingIndex = null;
+  }
+
+  document.getElementById('edit-toggle').addEventListener('click', function(){
+    editing = !editing;
+    document.body.classList.toggle('editing', editing);
+    this.classList.toggle('on', editing);
+    this.setAttribute('aria-label', editing ? '編集を終わる' : 'アプリを編集');
+    this.setAttribute('aria-pressed', editing ? 'true' : 'false');
+    if (!editing) closeEditor();
+    renderApps();
+  });
+
+  document.getElementById('f-save').addEventListener('click', function(){
+    var name = document.getElementById('f-name').value.trim();
+    var url = document.getElementById('f-url').value.trim();
+    if (!name || !url) { alert('名前とURLを入れてね'); return; }
+    var app = {
+      name: name,
+      url: safeUrl(url),
+      sub: document.getElementById('f-sub').value.trim(),
+      icon: document.getElementById('f-icon').value.trim() || name.charAt(0),
+      iconUrl: pendingIconData || (document.getElementById('f-iconurl').value.trim()
+        ? safeUrl(document.getElementById('f-iconurl').value.trim()) : ''),
+      color: document.getElementById('f-color').value,
+      newUrl: document.getElementById('f-newurl').value.trim()
+        ? safeUrl(document.getElementById('f-newurl').value.trim()) : ''
+    };
+    if (editingIndex === null) apps.push(app);
+    else apps[editingIndex] = app;
+    saveApps();
+    closeEditor();
+    renderApps();
+  });
+
+  document.getElementById('f-cancel').addEventListener('click', closeEditor);
+
+  document.getElementById('f-reset').addEventListener('click', function(){
+    if (!confirm('最初の並びに戻す？ 編集した内容は消えます')) return;
+    apps = JSON.parse(JSON.stringify(DEFAULT_APPS));
+    saveApps();
+    closeEditor();
+    renderApps();
+  });
+
+
+  /* ===== アイコン設定 ===== */
+  var pendingIconData = '';
+  var EMOJIS = ['📚','📝','📖','✏️','📐','🔬','🌏','🎨','🎵','⚽','💻','📅','✅','📧','📁','🔗','⭐','🏫','🧮','🗣️'];
+
+  function updateIconPreview(){
+    var box = document.getElementById('icon-preview');
+    var url = pendingIconData || document.getElementById('f-iconurl').value.trim();
+    box.style.background = document.getElementById('f-color').value;
+    if (url) {
+      box.innerHTML = '<img src="' + esc(safeUrl(url)) + '" alt="">';
+    } else {
+      box.textContent = document.getElementById('f-icon').value.trim() || '?';
+    }
+  }
+
+  (function buildEmojiRow(){
+    var row = document.getElementById('emoji-row');
+    row.innerHTML = EMOJIS.map(function(e){
+      return '<button type="button" data-emoji="' + e + '" aria-label="' + e + '">' + e + '</button>';
+    }).join('');
+    row.querySelectorAll('button').forEach(function(btn){
+      btn.addEventListener('click', function(){
+        document.getElementById('f-icon').value = btn.getAttribute('data-emoji');
+        pendingIconData = '';
+        document.getElementById('f-iconurl').value = '';
+        document.getElementById('f-iconfile').value = '';
+        updateIconPreview();
+      });
+    });
+  })();
+
+  ['f-icon','f-iconurl','f-color'].forEach(function(id){
+    document.getElementById(id).addEventListener('input', function(){
+      if (id === 'f-iconurl' && this.value.trim()) pendingIconData = '';
+      updateIconPreview();
+    });
+  });
+
+  document.getElementById('f-iconclear').addEventListener('click', function(){
+    pendingIconData = '';
+    document.getElementById('f-iconurl').value = '';
+    document.getElementById('f-iconfile').value = '';
+    updateIconPreview();
+  });
+
+  document.getElementById('f-iconfile').addEventListener('change', function(){
+    var file = this.files && this.files[0];
+    if (!file) return;
+    var reader = new FileReader();
+    reader.onload = function(){
+      var img = new Image();
+      img.onload = function(){
+        // 正方形に切り取って小さくし、保存容量を抑える
+        var size = 160;
+        var canvas = document.createElement('canvas');
+        canvas.width = size; canvas.height = size;
+        var ctx = canvas.getContext('2d');
+        var side = Math.min(img.width, img.height);
+        ctx.drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, size, size);
+        pendingIconData = canvas.toDataURL('image/png');
+        document.getElementById('f-iconurl').value = '';
+        updateIconPreview();
+      };
+      img.src = reader.result;
+    };
+    reader.readAsDataURL(file);
+  });
+
+  renderApps();
+</script>
+</body>
+</html>
