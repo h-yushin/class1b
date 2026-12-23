@@ -367,9 +367,9 @@
   var STORAGE_KEY = 'schoolPortalAppsV1';
   var DEFAULT_APPS = [
     {name:'Drive', url:'https://drive.google.com/drive/my-drive', sub:'ファイル', icon:'D', color:'#f9ab00', newUrl:''},
-    {name:'ドキュメント', url:'https://docs.google.com/document/u/0/', sub:'＋で新規作成', icon:'文', color:'#4285f4', newUrl:'https://docs.google.com/document/create'},
-    {name:'スプレッドシート', url:'https://docs.google.com/spreadsheets/u/0/', sub:'＋で新規作成', icon:'表', color:'#34a853', newUrl:'https://docs.google.com/spreadsheets/create'},
-    {name:'スライド', url:'https://docs.google.com/presentation/u/0/', sub:'＋で新規作成', icon:'▶', color:'#f9ab00', newUrl:'https://docs.google.com/presentation/create'},
+    {name:'ドキュメント', url:'https://docs.google.com/document/u/0/', sub:'ホーム', icon:'文', color:'#4285f4', newUrl:''},
+    {name:'スプレッドシート', url:'https://docs.google.com/spreadsheets/u/0/', sub:'ホーム', icon:'表', color:'#34a853', newUrl:''},
+    {name:'スライド', url:'https://docs.google.com/presentation/u/0/', sub:'ホーム', icon:'▶', color:'#f9ab00', newUrl:''},
     {name:'Gmail', url:'https://mail.google.com/mail/u/0/', sub:'メール', icon:'M', color:'#ea4335', newUrl:''},
     {name:'カレンダー', url:'https://calendar.google.com/calendar/u/0/r', sub:'予定・時間割', icon:'31', color:'#1a73e8', newUrl:''},
     {name:'タスク', url:'https://tasks.google.com/', sub:'やること', icon:'✓', color:'#4285f4', newUrl:''},
@@ -379,6 +379,9 @@
   ];
 
   var apps = loadApps();
+  apps.forEach(function(app){
+    if (['ドキュメント','スプレッドシート','スライド'].indexOf(app.name) >= 0) app.newUrl = '';
+  });
   var editing = false;
   var editingIndex = null; // null = 新規追加
 
@@ -425,6 +428,9 @@
         try {
           var parsed = JSON.parse(json);
           if (Array.isArray(parsed) && parsed.length) {
+            parsed.forEach(function(app){
+              if (['ドキュメント','スプレッドシート','スライド'].indexOf(app.name) >= 0) app.newUrl = '';
+            });
             apps = parsed;
             try { localStorage.setItem(STORAGE_KEY, json); } catch (e) {}
             renderApps();
