@@ -60,6 +60,24 @@
   .greeting{margin-top:6px;color:var(--muted);font-size:16px;font-weight:600}
 
   /* 左下：カレンダー・タスク */
+  .search-bar{display:flex;align-items:center;gap:10px;background:#fff;border:1px solid var(--line);border-radius:999px;padding:8px 8px 8px 18px;box-shadow:0 8px 22px rgba(23,32,43,.08);margin-bottom:16px}
+  .search-bar svg{width:22px;height:22px;color:var(--muted);flex:0 0 auto}
+  .search-bar input{flex:1;min-width:0;border:0;outline:0;font:inherit;font-size:17px;background:transparent;color:var(--ink)}
+  .search-bar button{border:0;cursor:pointer;font:inherit;font-weight:800;color:#fff;background:#1a73e8;border-radius:999px;padding:11px 20px}
+  .search-bar button:active{transform:scale(.96)}
+  .add-event-btn{border:0;cursor:pointer;font:inherit;font-weight:800;color:#fff;background:#1a73e8;border-radius:999px;padding:8px 14px}
+  .add-event-btn:active{transform:scale(.96)}
+  .event-form{background:#f8fafc;border:1px solid var(--line);border-radius:16px;padding:14px;margin-bottom:12px}
+  .event-form label{display:block;font-size:13px;font-weight:800;color:var(--muted);margin:10px 0 5px}
+  .event-form label:first-child{margin-top:0}
+  .event-form input[type=text],.event-form input[type=date],.event-form input[type=time]{width:100%;box-sizing:border-box;font:inherit;padding:11px 12px;border:1px solid var(--line);border-radius:12px;background:#fff;color:var(--ink)}
+  .event-form .time-row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  .event-form .allday-row{display:flex;align-items:center;gap:8px;margin-top:12px;font-weight:800}
+  .event-form .allday-row input{width:20px;height:20px}
+  .event-form .form-actions{display:flex;gap:10px;margin-top:14px}
+  .event-form .form-actions button{flex:1;border:0;cursor:pointer;font:inherit;font-weight:800;border-radius:999px;padding:12px}
+  .event-form .primary{background:#1a73e8;color:#fff}
+  .event-form .cancel{background:#e8edf3;color:var(--ink)}
   .panel-head{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:6px}
   .panel-title{font-size:19px;font-weight:800}
   .updated{font-size:12px;color:var(--muted);white-space:nowrap}
@@ -233,9 +251,26 @@
         <div class="panel-title">今日の予定・タスク</div>
         <div style="display:flex;align-items:center;gap:8px">
           <span class="updated" id="updated"></span>
+          <button class="add-event-btn" id="add-event-toggle" type="button">＋予定</button>
           <button class="refresh" id="refresh" type="button">更新</button>
         </div>
       </div>
+
+      <form class="event-form" id="event-form" hidden>
+        <label for="ev-title">予定の名前</label>
+        <input id="ev-title" type="text" placeholder="例：部活、提出">
+        <label for="ev-date">日付</label>
+        <input id="ev-date" type="date">
+        <div class="time-row" id="ev-times">
+          <div><label for="ev-start">開始</label><input id="ev-start" type="time"></div>
+          <div><label for="ev-end">終了</label><input id="ev-end" type="time"></div>
+        </div>
+        <div class="allday-row"><input id="ev-allday" type="checkbox"><label for="ev-allday" style="margin:0;font-size:15px;color:var(--ink)">終日</label></div>
+        <div class="form-actions">
+          <button class="primary" type="submit" id="ev-submit">カレンダーに追加</button>
+          <button class="cancel" type="button" id="ev-cancel">キャンセル</button>
+        </div>
+      </form>
 
       <div id="dashboard">
         <div class="empty">読み込み中…</div>
@@ -250,6 +285,11 @@
 
   <!-- 右 -->
   <section class="apps-section" aria-label="Googleアプリ">
+    <form class="search-bar" action="https://www.google.com/search" method="get" target="_top" role="search">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.8-3.8"/></svg>
+      <input type="search" name="q" placeholder="Googleで検索" aria-label="Googleで検索" autocomplete="off">
+      <button type="submit">検索</button>
+    </form>
     <div class="apps-title">ワンタップで開く</div>
     <div class="grid" id="app-grid"></div>
 
@@ -698,6 +738,55 @@
     reader.readAsDataURL(file);
   });
 
+
+  function pad2_(n){ return (n < 10 ? '0' : '') + n; }
+  var eventForm = document.getElementById('event-form');
+  document.getElementById('add-event-toggle').addEventListener('click', function(){
+    var now = new Date();
+    document.getElementById('ev-date').value =
+      now.getFullYear() + '-' + pad2_(now.getMonth() + 1) + '-' + pad2_(now.getDate());
+    var startH = Math.min(now.getHours() + 1, 23);
+    document.getElementById('ev-start').value = pad2_(startH) + ':00';
+    document.getElementById('ev-end').value = pad2_(Math.min(startH + 1, 23)) + ':00';
+    eventForm.hidden = !eventForm.hidden;
+    if (!eventForm.hidden) document.getElementById('ev-title').focus();
+  });
+  document.getElementById('ev-cancel').addEventListener('click', function(){
+    eventForm.hidden = true;
+  });
+  document.getElementById('ev-allday').addEventListener('change', function(ev){
+    document.getElementById('ev-times').style.display = ev.target.checked ? 'none' : '';
+  });
+  eventForm.addEventListener('submit', function(ev){
+    ev.preventDefault();
+    var title = document.getElementById('ev-title').value.trim();
+    if (!title) { showToast('予定の名前を入れてください', true); return; }
+    if (!(window.google && google.script && google.script.run)) {
+      showToast('Apps Script版で開くと追加できます', true); return;
+    }
+    var btn = document.getElementById('ev-submit');
+    btn.disabled = true;
+    showToast('予定を追加中…', false, true);
+    google.script.run
+      .withSuccessHandler(function(){
+        btn.disabled = false;
+        eventForm.hidden = true;
+        document.getElementById('ev-title').value = '';
+        showToast('予定を追加しました');
+        loadDashboard();
+      })
+      .withFailureHandler(function(err){
+        btn.disabled = false;
+        showToast('追加できませんでした: ' + (err && err.message ? err.message : err), true);
+      })
+      .addCalendarEvent(
+        title,
+        document.getElementById('ev-date').value,
+        document.getElementById('ev-start').value,
+        document.getElementById('ev-end').value,
+        document.getElementById('ev-allday').checked
+      );
+  });
 
   renderApps();
   loadAppsFromServer();

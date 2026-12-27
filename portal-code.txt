@@ -18,6 +18,32 @@ function doGet() {
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
+function addCalendarEvent(title, dateStr, startStr, endStr, allDay) {
+  title = String(title || '').trim();
+  if (!title) throw new Error('予定の名前を入れてください');
+  var dm = String(dateStr || '').match(/^(\d{4})-(\d{2})-(\d{2})$/);
+  if (!dm) throw new Error('日付を選んでください');
+  var y = Number(dm[1]), mo = Number(dm[2]) - 1, d = Number(dm[3]);
+  var calendar = CalendarApp.getDefaultCalendar();
+  if (allDay) {
+    calendar.createAllDayEvent(title, new Date(y, mo, d));
+    return { title: title, allDay: true };
+  }
+  function parseTime_(str, fallback) {
+    var m = String(str || '').match(/^(\d{1,2}):(\d{2})$/);
+    if (!m) return fallback;
+    return Number(m[1]) * 60 + Number(m[2]);
+  }
+  var startMin = parseTime_(startStr, 9 * 60);
+  var endMin = parseTime_(endStr, startMin + 60);
+  if (endMin <= startMin) endMin = startMin + 60;
+  // 日本時間として組み立てる
+  var start = new Date(Date.UTC(y, mo, d, 0, startMin - 9 * 60));
+  var end = new Date(Date.UTC(y, mo, d, 0, endMin - 9 * 60));
+  calendar.createEvent(title, start, end);
+  return { title: title, allDay: false };
+}
+
 function getDashboard() {
   var tz = 'Asia/Tokyo';
   var now = new Date();
