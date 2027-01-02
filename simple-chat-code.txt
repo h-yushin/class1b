@@ -1,0 +1,70 @@
+/**
+ * シンプルチャット（Google Apps Script版）
+ * 実行: 自分（学校アカウント） / アクセス: 全員（リンクを知っている人）
+ * 名前とユーザーIDだけで参加できる、チャットだけのページ。
+ */
+
+function doGet() {
+  return HtmlService.createHtmlOutputFromFile('Index')
+    .setTitle('チャット')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+var MAX_MESSAGES_ = 300;
+var CHUNK_ = 8000;
+
+function loadMessages_() {
+  var props = PropertiesService.getScriptProperties();
+  var count = Number(props.getProperty('chatCount') || 0);
+  var json = '';
+  for (var i = 0; i < count; i++) json += props.getProperty('chat_' + i) || '';
+  if (!json) return [];
+  try { return JSON.parse(json); } catch (e) { return []; }
+}
+
+function saveMessages_(messages) {
+  var props = PropertiesService.getScriptProperties();
+  var json = JSON.stringify(messages);
+  var values = {};
+  var count = Math.ceil(json.length / CHUNK_) || 1;
+  for (var i = 0; i < count; i++) {
+    values['chat_' + i] = json.slice(i * CHUNK_, (i + 1) * CHUNK_);
+  }
+  values['chatCount'] = String(count);
+  props.setProperties(values);
+}
+
+function getMessages() {
+  return loadMessages_();
+}
+
+function postMessage(name, userId, body) {
+  name = String(name || '').trim().slice(0, 30);
+  userId = String(userId || '').trim();
+  body = String(body || '').trim().slice(0, 1000);
+  if (!name) throw new Error('名前を入れてください');
+  if (!/^[A-Za-z0-9_]{2,20}$/.test(userId)) throw new Error('ユーザーIDは半角英数字と _ で2〜20文字です');
+  if (!body) throw new Error('メッセージを入れてください');
+
+  var lock = LockService.getScriptLock();
+  lock.waitLock(10000);
+  try {
+    var messages = loadMessages_();
+    var message = {
+      id: Date.now() + '-' + Math.floor(Math.random() * 100000),
+      name: name,
+      userId: userId,
+      body: body,
+      at: Date.now()
+    };
+    messages.push(message);
+    if (messages.length > MAX_MESSAGES_) {
+      messages = messages.slice(messages.length - MAX_MESSAGES_);
+    }
+    saveMessages_(messages);
+    return message;
+  } finally {
+    lock.releaseLock();
+  }
+}
